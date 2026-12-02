@@ -18,7 +18,7 @@ import {
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { confirmDialog } from "./modal.js";
-import { setupOwnerUserControl } from "./ownerUserControl.js";
+import { setupOwnerUserControl } from "./ownerUserControl.js?v=20261202-2";
 import { setUiStatus } from "./uiStatus.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
 
@@ -614,10 +614,7 @@ function createUserCard(row) {
 
   const meta = document.createElement("div");
   meta.className = "mt-1 text-sm text-slate-400";
-  meta.textContent =
-    [row.position, row.tab_number ? `Таб. № ${row.tab_number}` : ""]
-      .filter(Boolean)
-      .join(" • ") || `ID: ${String(row.user_id).slice(0, 8)}`;
+  meta.textContent = row.position || `ID: ${String(row.user_id).slice(0, 8)}`;
 
   const email = document.createElement("div");
   email.className = "mt-1 truncate text-xs text-slate-500";

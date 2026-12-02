@@ -52,13 +52,13 @@ function action(label, path, callback) {
 function render() {
   list.replaceChildren();
   const term = search.value.trim().toLocaleLowerCase("ru");
-  const visible = users.filter((user) => `${user.display_name || ""} ${user.tab_number || ""}`.toLocaleLowerCase("ru").includes(term));
+  const visible = users.filter((user) => `${user.display_name || ""} ${user.position || ""}`.toLocaleLowerCase("ru").includes(term));
   document.getElementById("employeeCount").textContent = `${visible.length} / ${users.length}`;
   for (const user of visible) {
     const row = element("article", "", "department-user-row");
     const name = element("div", user.display_name || "Сотрудник", "department-user-name");
     name.append(element("div", new Map(POSITION_OPTIONS).get(user.position) || user.position || "Должность не указана", "department-user-meta"));
-    const details = element("div", user.tab_number ? `Таб. № ${user.tab_number}` : "Без табельного номера", "department-user-details");
+    const details = element("div", "", "department-user-details");
     const flags = [user.is_leader && "Руководитель", user.is_editor && "Редактор", user.no_night_shifts && "Без ночных смен"].filter(Boolean);
     details.append(element("div", flags.join(" · "), "department-user-meta"));
     const actions = element("div", "", "department-user-actions");
@@ -109,7 +109,6 @@ async function edit(user) {
   const inputs = new Map();
   for (const [key, title, options, type] of [
     ["position", positionLocked ? "Должность · заблокирована овнером" : "Должность", [["", "Не выбрана"], ...positionOptions]],
-    ["tab_number", "Табельный номер", null, "text"],
     ["branch", "Филиал", BRANCH_OPTIONS],
     ["employment_date", "Дата трудоустройства", null, "date"],
     ["weekly_hours", "Норма недели", [["", "Не указана"], ["40", "40 часов"], ["36", "36 часов"], ["35", "35 часов"]]],

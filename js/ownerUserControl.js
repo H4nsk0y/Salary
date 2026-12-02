@@ -3,6 +3,7 @@ import {
   ownerListUserTimesheets,
   ownerRunAccountAction,
   ownerUpdateUserProfile,
+  getProfilePositionOptions,
 } from "./db.js";
 import { alertDialog, confirmDialog } from "./modal.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
@@ -182,7 +183,6 @@ export function setupOwnerUserControl({
   const displayNameInput = byId("ownerUserDisplayName");
   const positionSelect = byId("ownerUserPosition");
   const genderSelect = byId("ownerUserGender");
-  const tabNumberInput = byId("ownerUserTabNumber");
   const branchSelect = byId("ownerUserBranch");
   const weeklyHoursSelect = byId("ownerUserWeeklyHours");
   const employmentDateInput = byId("ownerUserEmploymentDate");
@@ -208,6 +208,8 @@ export function setupOwnerUserControl({
   let currentTab = "overview";
   let previousBodyOverflow = "";
   let accountBusy = false;
+  let positionOptions = POSITION_OPTIONS;
+  let positionRequest = 0;
   const timesheetsCache = new Map();
   const auditCache = new Map();
 
@@ -215,6 +217,36 @@ export function setupOwnerUserControl({
     if (!currentUser?.user_id) return currentUser;
     return getUsers?.().find((row) => row.user_id === currentUser.user_id) || currentUser;
   };
+
+  function renderPositionOptions(value = '') {
+    const options = [...positionOptions];
+    if (value && !options.some(([key]) => key === value)) {
+      options.push([value, POSITION_LABELS.get(value) || value]);
+    }
+    fillSelect(positionSelect, options);
+    if (positionSelect) positionSelect.value = value;
+  }
+
+  async function refreshPositionOptions(userId) {
+    const request = ++positionRequest;
+    try {
+      // The owner's own catalog includes all departments, unlike a target employee's catalog.
+      const catalog = await getProfilePositionOptions();
+      if (request !== positionRequest || currentUser?.user_id !== userId) return;
+      const positions = (Array.isArray(catalog?.positions) ? catalog.positions : [])
+        .filter((item) => typeof item?.value === 'string' && item.value && typeof item.label === 'string')
+        .map(({ value, label }) => [value, label]);
+      if (!positions.length) throw new Error('Сервер вернул пустой справочник должностей.');
+      const selected = positionSelect?.value || '';
+      positionOptions = [...new Map([['', 'Не выбрана'], ...positions])];
+      for (const [value, label] of positions) POSITION_LABELS.set(value, label);
+      renderPositionOptions(selected);
+      renderPreview();
+    } catch (error) {
+      if (request !== positionRequest || currentUser?.user_id !== userId) return;
+      setError?.('Не удалось обновить справочник должностей. Текущая должность сохранена в списке. Повторно откройте карточку сотрудника, чтобы попробовать ещё раз.');
+    }
+  }
 
   function renderAvatar(row, globalAudit = false) {
     if (!avatar) return;
@@ -284,9 +316,8 @@ export function setupOwnerUserControl({
     }
 
     if (displayNameInput) displayNameInput.value = row.display_name || "";
-    if (positionSelect) positionSelect.value = row.position || "";
+    renderPositionOptions(row.position || '');
     if (genderSelect) genderSelect.value = row.gender || "";
-    if (tabNumberInput) tabNumberInput.value = row.tab_number || "";
     if (branchSelect) branchSelect.value = row.branch || "";
     if (weeklyHoursSelect) weeklyHoursSelect.value = String(normalizeWeeklyHours(row.weekly_hours) ?? 40);
     if (employmentDateInput) employmentDateInput.value = row.employment_date || "";
@@ -632,6 +663,7 @@ export function setupOwnerUserControl({
   }
 
   function closeDrawer() {
+    positionRequest++;
     drawer.classList.add("hidden");
     drawer.setAttribute("aria-hidden", "true");
     document.body.style.overflow = previousBodyOverflow;
@@ -651,6 +683,7 @@ export function setupOwnerUserControl({
     else if (timesheetsList) timesheetsList.innerHTML = '<div class="text-sm text-slate-400">Откройте раздел, чтобы загрузить табели.</div>';
     switchTab(initialTab);
     openDrawer();
+    void refreshPositionOptions(row.user_id);
   }
 
   function openAudit() {
@@ -691,7 +724,7 @@ export function setupOwnerUserControl({
         displayName: displayNameInput?.value?.trim() || null,
         position: positionSelect?.value || null,
         gender: genderSelect?.value || null,
-        tabNumber: tabNumberInput?.value?.trim() || null,
+        tabNumber: row.tab_number ?? null,
         branch: branchSelect?.value || null,
         weeklyHours: weeklyHoursSelect?.value || 40,
         employmentDate: employmentDateInput?.value || null,
