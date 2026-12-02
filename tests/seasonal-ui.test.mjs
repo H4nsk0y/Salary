@@ -9,7 +9,7 @@ test("seasonal controls and stable owner navigation", {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   const base = process.env.BUDGET_BASE_URL;
   const contexts = [];
-  async function open({ date = "2026-12-20T12:00:00+03:00", role = "owner", mode = "auto", width = 1440, reducedMotion = "no-preference", path = "/__seasonal-fixture.html", huntFixture = false, timed = false } = {}) {
+  async function open({ date = "2026-12-25T12:00:00+03:00", role = "owner", mode = "auto", width = 1440, reducedMotion = "no-preference", path = "/__seasonal-fixture.html", huntFixture = false, timed = false } = {}) {
     const context = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion, serviceWorkers: "block" });
     contexts.push(context);
     const requests = [];
@@ -30,7 +30,8 @@ test("seasonal controls and stable owner navigation", {
       const fulfill = body => route.fulfill({ contentType: "text/javascript", body });
       if (url.pathname === "/__seasonal-fixture.html" || (huntFixture && HUNT_PAGES.some(path => url.pathname.endsWith('/' + path)))) return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="./styles/tailwind.css"></head><body style="background:#0b0d0f"><div data-app-header data-owner-nav="${mode}"></div><main style="padding:120px 24px;color:#f1eee8"><h1>Рабочая страница</h1><button type="button" style="margin-top:30px">Открыть табель</button></main><script src="./js/pageLoaderBoot.js"></script><script type="module" src="./js/nav.js"></script></body></html>` });
       if (url.pathname === "/js/auth.js") return fulfill('export async function getSession(){return {user:{id:"test"}}}');
-      if (url.pathname === "/js/db.js") return fulfill('export async function getMyProfile(){return {role:window.__role,display_name:"Тестовый сотрудник",position:"egais_operator",gender:"male",branch:"chateau_alvisa",employment_date:"2023-01-01",oklad:60000}}');
+      if (url.pathname === "/js/db.js") return fulfill('export async function getMyProfile(){return {user_id:"test",role:window.__role,display_name:"Тестовый сотрудник",position:"egais_operator",gender:"male",branch:"chateau_alvisa",employment_date:"2023-01-01",oklad:60000}}');
+      if (url.pathname === '/js/features/navigationNotifications.js') return fulfill('export function createNotificationsWidget(){return document.createElement("span")}');
       if (url.pathname === "/js/errorLogger.js") return fulfill('export function installErrorLogger(){}');
       return route.continue();
     });
@@ -46,16 +47,17 @@ test("seasonal controls and stable owner navigation", {
     return { page, requests, errors };
   }
   try {
-    await t.test("January 10 midnight removes snow, findings, open greeting and music", async () => {
-      const { page, errors } = await open({ date: "2027-01-09T23:59:55+03:00", timed: true, path: "/index.html", huntFixture: true });
+    await t.test("January 4 midnight removes findings and an open greeting but preserves snow and music", async () => {
+      const { page, errors } = await open({ date: "2027-01-03T23:59:55+03:00", timed: true, path: "/index.html", huntFixture: true });
       await page.locator('.festive-controls').waitFor();
       await page.getByRole('button', { name: 'Включить новогоднюю музыку', exact: true }).dispatchEvent('click');
       await page.locator('.festive-father-frost').waitFor();
       await page.locator('.festive-father-frost').dispatchEvent('click');
       await page.getByRole('dialog').waitFor();
       await page.clock.runFor(6000);
-      assert.equal(await page.locator('.festive-snow, .festive-controls, .festive-find, .festive-greeting').count(), 0);
-      assert.equal(await page.evaluate(() => window.__players.every(player => player.paused)), true);
+      assert.equal(await page.locator('.festive-find, .festive-greeting').count(), 0);
+      assert.equal(await page.locator('.festive-controls').count(), 1);
+      assert.equal(await page.evaluate(() => window.__players.find(player => /\/media\/festive-.*\.mp3$/.test(player.src)).paused), false);
       assert.deepEqual(errors, []);
       await page.close();
     });
@@ -97,15 +99,15 @@ test("seasonal controls and stable owner navigation", {
         }), true);
         assert.ok(await page.evaluate(() => window.__players.some(player => player.src.endsWith('/ho-ho-ho-23.mp3') && !player.paused)));
         if (index === 0) {
-          assert.equal(await page.evaluate(() => window.__players.find(player => player.src.endsWith('/festive-new-year-160k.mp3')).volume), 0.25);
-          assert.equal(await page.evaluate(() => window.__players.find(player => player.src.endsWith('/festive-new-year-160k.mp3')).paused), false);
+          assert.equal(await page.evaluate(() => window.__players.find(player => /\/media\/festive-.*\.mp3$/.test(player.src)).volume), 0.25);
+          assert.equal(await page.evaluate(() => window.__players.find(player => /\/media\/festive-.*\.mp3$/.test(player.src)).paused), false);
         }
         if (index === 0 && process.env.SEASONAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SEASONAL_SCREENSHOT_DIR}/festive-greeting-mobile.png` });
         if (index === 1) await page.keyboard.press('Escape');
         else await page.getByRole('button', { name: 'Закрыть поздравление', exact: true }).click();
         await dialog.waitFor({ state: 'detached' });
         assert.ok(await page.evaluate(() => window.__players.filter(player => player.src.endsWith('/ho-ho-ho-23.mp3')).every(player => player.paused)));
-        if (index === 0) assert.equal(await page.evaluate(() => window.__players.find(player => player.src.endsWith('/festive-new-year-160k.mp3')).volume), 0.25);
+        if (index === 0) assert.equal(await page.evaluate(() => window.__players.find(player => /\/media\/festive-.*\.mp3$/.test(player.src)).volume), 0.25);
         await page.reload();
         await page.locator('.festive-controls').waitFor();
         assert.equal(await santa.count(), 0);
@@ -141,7 +143,8 @@ test("seasonal controls and stable owner navigation", {
     await t.test("outside the window neither seasonal renderer nor audio is loaded", async () => {
       const { page, requests } = await open({ date: "2026-11-22T12:00:00+03:00", role: "user" });
       await page.waitForFunction(() => document.querySelector('[data-nav-slot="desktop"]'));
-      assert.equal(await page.locator('[data-nav-key="budget"]').count(), 0);
+      await page.waitForFunction(() => document.querySelectorAll('[data-nav-key="budget"]').length === 2);
+      assert.equal(await page.locator('[data-nav-key="budget"]').count(), 2);
       assert.equal(await page.locator(".festive-controls").count(), 0);
       assert.equal(requests.some(path => /festiveEvent|festive-event|festive-new-year/.test(path)), false);
       assert.equal(await page.evaluate(() => window.__players.length), 0);

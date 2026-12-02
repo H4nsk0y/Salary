@@ -161,8 +161,11 @@
 
 @media (hover: none) and (pointer: coarse) {
   .top-table-scroll {
-    position: relative;
+    display: none;
   }
+}
+@media (any-pointer: coarse) and (max-width: 1366px) {
+  .top-table-scroll { display: none; }
 }
 
 .top-table-scroll.is-hidden {

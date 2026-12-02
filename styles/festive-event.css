@@ -119,3 +119,5 @@
   .festive-greeting h2 { font-size: 25px; }
 }
 @media print { .festive-find, .festive-greeting { display: none; } }
+.festive-sleigh { position: fixed; top: 0; left: 0; z-index: 140; height: auto; max-width: none; pointer-events: none; user-select: none; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .festive-sleigh:not(.is-preview) { display: none; } }

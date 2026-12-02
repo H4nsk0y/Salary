@@ -1,5 +1,17 @@
 import { supabase } from "./supabaseClient.js";
 
+export async function listManagedDepartmentCandidates(departmentKey, query = '') {
+  const { data, error } = await supabase.rpc('managed_list_department_candidates', { p_department_key: departmentKey, p_query: query });
+  if (error) throw error;
+  return data ?? [];
+}
+export async function addManagedDepartmentCandidate(departmentKey, userId) {
+  const { error } = await supabase.rpc('managed_add_department_candidate', { p_department_key: departmentKey, p_user_id: userId });
+  if (error) throw error;
+  managedTimesheetPromises.clear();
+  managedTimesheetsBeforePromises.clear();
+}
+
 export async function saveDepartmentTimesheetSnapshot({ departmentKey, scope, year, month, name, payload }) {
   const { error } = await supabase.from('department_timesheet_snapshots').insert({
     department_key: departmentKey, scope, year, month, name, payload,
@@ -502,6 +514,7 @@ export async function updateMyProfileFields(fields) {
 function normalizeWeeklyHours(value) {
   const n = Number(value);
   if (n === 35) return 35;
+  if (n === 36) return 36;
   if (n === 40) return 40;
   return null;
 }
@@ -1655,7 +1668,7 @@ export async function ownerUpdateUserProfile({
     throw next.error;
   }
 
-  if (weekly === 35) {
+  if (weekly === 35 || weekly === 36) {
     throw new Error("В базе пока нет поля нормы недели. Запусти supabase-sql/021_weekly_hours.sql в Supabase SQL Editor.");
   }
 

@@ -31,8 +31,9 @@ test("login alerts use a server Auth insert, not a bypassable client callback", 
   assert.doesNotMatch(sql, /after update on auth\.sessions/i);
   assert.match(sql, /role = 'owner'/);
   assert.match(sql, /OWNER_LOGIN_NOTIFICATION_FAILED/);
-  assert.match(push, /isInactiveUsersReport \|\| isOwnerLogin/);
-  assert.match(push, /: isOwnerLogin\s*\? await verifyOwnerAccess/);
+  assert.match(push, /isInactiveUsersReport \|\| isOwnerAlert/);
+  assert.match(push, /isOwnerAlert = isOwnerLogin \|\| isOwnerSystem/);
+  assert.match(push, /: isOwnerAlert\s*\? await verifyOwnerAccess/);
   assert.doesNotMatch(sql, /access_token|refresh_token|session_id/);
   assert.match(delivery, /after insert on public\.user_notifications/i);
   assert.match(delivery, /when \(new\.type = 'owner_login'\)/);
@@ -56,6 +57,7 @@ test("push handler rejects non-owners and forged cron secrets, accepting owner o
   const claims = [];
   const delivered = [];
   const updates = [];
+  const systemClaims = [];
   const query = {
     select() { return this; }, eq() { return this; },
     is() { return this; }, gt() { return this; }, gte() { return this; }, order() { return this; },
@@ -71,6 +73,7 @@ test("push handler rejects non-owners and forged cron secrets, accepting owner o
     },
     createClient: (_url, _key, options) => ({
       rpc: async (name, args) => {
+        if (name === 'claim_owner_system_push') { systemClaims.push(args); return { data: [], error: null }; }
         if (name === "claim_owner_login_push") {
           claims.push(args.p_user_id);
           return { data: args.p_user_id === null
@@ -93,9 +96,9 @@ test("push handler rejects non-owners and forged cron secrets, accepting owner o
     }),
   });
   vm.runInContext(stripTypeScriptTypes(source), context);
-  const request = (authorization, secret = "") => new Request("https://example.test/push", {
+  const request = (authorization, secret = "", type = 'owner_login') => new Request("https://example.test/push", {
     method: "POST", headers: { authorization, "x-cron-secret": secret, "Content-Type": "application/json" },
-    body: JSON.stringify({ type: "owner_login", allUsers: false, departmentKey: "test" }),
+    body: JSON.stringify({ type, allUsers: false, departmentKey: "test" }),
   });
   assert.equal((await handler(request("Bearer user"))).status, 403);
   assert.equal((await handler(request("Bearer user", "wrong-secret"))).status, 403);
@@ -105,6 +108,13 @@ test("push handler rejects non-owners and forged cron secrets, accepting owner o
   assert.deepEqual(delivered, [{ title: "Owner login", body: "New session", url: "owner.html", tag: "alvisa-7" }]);
   assert.ok(updates[0].push_sent_at);
   assert.equal(updates[0].push_error, null);
+  for (const type of ['owner_client_error', 'owner_user_registered']) {
+    assert.equal((await handler(request('Bearer user', '', type))).status, 403);
+    assert.equal((await handler(request('Bearer user', 'wrong-secret', type))).status, 403);
+    assert.equal((await handler(request('Bearer owner', '', type))).status, 200);
+    assert.equal((await handler(request('Bearer anon', 'test-cron-value', type))).status, 200);
+  }
+  assert.deepEqual(systemClaims.map(claim => claim.p_user_id), [other, null, other, null]);
 });
 
 // Set PGLITE_MODULE to a locally installed PGlite module for real Postgres checks.

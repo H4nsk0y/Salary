@@ -10,12 +10,14 @@ export const DISMISSED_LEAVE_TYPE = "dismissed";
 export function normalizeWeeklyHours(value) {
   const hours = Number(value);
   if (hours === REDUCED_WEEKLY_HOURS) return REDUCED_WEEKLY_HOURS;
+  if (hours === FEMALE_WEEKLY_HOURS) return FEMALE_WEEKLY_HOURS;
   if (hours === DEFAULT_WEEKLY_HOURS) return DEFAULT_WEEKLY_HOURS;
   return null;
 }
 
 export function getWeeklyHoursByProfile(profile) {
   if (normalizeWeeklyHours(profile?.weekly_hours) === REDUCED_WEEKLY_HOURS) return REDUCED_WEEKLY_HOURS;
+  if (normalizeWeeklyHours(profile?.weekly_hours) === FEMALE_WEEKLY_HOURS) return FEMALE_WEEKLY_HOURS;
   return profile?.gender === "female" && profile?.branch === CHATEAU_ALVISA_BRANCH
     ? FEMALE_WEEKLY_HOURS
     : DEFAULT_WEEKLY_HOURS;
@@ -25,6 +27,7 @@ export function getBaseDayHours(gender, branch, weeklyHours = null) {
   if (normalizeWeeklyHours(weeklyHours) === REDUCED_WEEKLY_HOURS) {
     return REDUCED_WEEKLY_HOURS / 5;
   }
+  if (normalizeWeeklyHours(weeklyHours) === FEMALE_WEEKLY_HOURS) return FEMALE_DAY_HOURS;
   return gender === "female" && branch === CHATEAU_ALVISA_BRANCH
     ? FEMALE_DAY_HOURS
     : DEFAULT_DAY_HOURS;

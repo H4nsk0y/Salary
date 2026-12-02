@@ -20,7 +20,7 @@ test("early preview is available only on loopback and persists within a tab", ()
 
 test("festive window is bounded by Moscow midnight, not browser timezone", () => {
   assert.equal(isFestiveSeason(Date.parse("2026-11-22T12:00:00+03:00")), false);
-  assert.equal(isFestiveSeason(Date.parse("2026-12-09T23:59:59+03:00")), false);
+  assert.equal(isFestiveSeason(Date.parse("2026-11-27T23:59:59+03:00")), false);
   assert.equal(isFestiveSeason(Date.parse("2026-12-10T00:00:00+03:00")), true);
   assert.equal(isFestiveSeason(FESTIVE_START - 1), false);
   assert.equal(isFestiveSeason(FESTIVE_START), true);

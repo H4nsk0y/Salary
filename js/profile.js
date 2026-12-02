@@ -269,6 +269,7 @@ function applyExpectedProfileFieldValues(values) {
   if (genderSelect) genderSelect.value = values.gender;
   if (branchSelect) branchSelect.value = values.branch;
   if (weeklyHoursSelect) weeklyHoursSelect.value = values.weeklyHours;
+  updateEffectiveWeeklyNorm();
   if (employmentDateInput) {
     employmentDateInput.value = values.employmentDate;
     updateEmploymentDateHint();
@@ -591,6 +592,15 @@ function normalizeMoneyNumber(value) {
   return Number.isFinite(n) ? Number(n.toFixed(2)) : null;
 }
 
+function updateEffectiveWeeklyNorm() {
+  const hint = document.getElementById('effectiveWeeklyNorm');
+  if (!hint) return;
+  const selected = { gender: genderSelect?.value, branch: branchSelect?.value, weekly_hours: weeklyHoursSelect?.value };
+  const week = getWeeklyHoursByProfile(selected);
+  const day = getBaseDayHoursByProfile(selected);
+  hint.textContent = `Расчётная норма: ${week} ч в неделю · ${new Intl.NumberFormat('ru-RU').format(day)} ч в рабочий день.`;
+}
+
 function resolveBaseDayHoursForPayload(payload, profile = currentProfile) {
   if (normalizeWeeklyHours(profile?.weekly_hours) !== null) {
     return getBaseDayHoursByProfile(profile);
@@ -600,7 +610,7 @@ function resolveBaseDayHoursForPayload(payload, profile = currentProfile) {
   if (Number.isFinite(snapshotBase) && snapshotBase > 0) return snapshotBase;
 
   const snapshotWeekly = normalizeWeeklyHours(payload?.normSnapshot?.weeklyHours);
-  if (snapshotWeekly === REDUCED_WEEKLY_HOURS) return REDUCED_WEEKLY_HOURS / 5;
+  if (snapshotWeekly && snapshotWeekly !== DEFAULT_WEEKLY_HOURS) return snapshotWeekly / 5;
 
   return getBaseDayHoursByProfile(profile);
 }
@@ -2555,6 +2565,7 @@ for (const field of [positionSelect, genderSelect, branchSelect, weeklyHoursSele
   field.addEventListener("pointerdown", markProfileFieldsTouched);
   field.addEventListener("keydown", markProfileFieldsTouched);
   field.addEventListener("change", markProfileFieldsTouched);
+  field.addEventListener('change', updateEffectiveWeeklyNorm);
 }
 
 employmentDateInput?.addEventListener("mouseenter", updateEmploymentDateHint);

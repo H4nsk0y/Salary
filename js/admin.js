@@ -50,6 +50,7 @@ import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./featu
 import { scheduleAdjacentMonthPrefetch } from "./features/monthPrefetch.js";
 import { initAdminTimesheetSnapshots } from "./features/adminTimesheetSnapshots.js?v=20261125-1";
 import { planSnapshotRestore } from "./features/timesheetSnapshots.js";
+import { initDepartmentCandidates } from './features/departmentCandidates.js';
 import { filterAuditEntries } from "./features/auditSearch.js";
 import {
   CHATEAU_ALVISA_BRANCH,
@@ -184,6 +185,7 @@ let notificationBaselineByUserId = new Map();
 let hasPendingPersonalPush = false;
 let saveTimer = null;
 const runTimesheetTask = createSerialTaskQueue();
+const runMemberOrderTask = createSerialTaskQueue();
 let monthTransitionPending = false;
 let monthDataLoaded = false;
 let cancelAdjacentMonthPrefetch = null;
@@ -2105,14 +2107,15 @@ function mapMemberOrderError(error) {
 
 async function persistMemberOrder({ hadDirtyChanges } = {}) {
   const seq = ++memberOrderSaveSeq;
+  const requestedOrder = teamStates.map((state) => state.userId);
   setSaveStatus("Сохраняю порядок…", "busy");
   setError(null);
 
   try {
-    await setDepartmentMemberOrder(
+    await runMemberOrderTask(() => setDepartmentMemberOrder(
       managedDepartment?.key,
-      teamStates.map((state) => state.userId)
-    );
+      requestedOrder
+    ));
 
     if (seq !== memberOrderSaveSeq) return;
 
@@ -2126,7 +2129,7 @@ async function persistMemberOrder({ hadDirtyChanges } = {}) {
     }
   } catch (error) {
     if (seq !== memberOrderSaveSeq) return;
-    setSaveStatus("Ошибка порядка", "err");
+    setSaveStatus("Порядок не сохранён", "err");
     setError(mapMemberOrderError(error));
   }
 }
@@ -3022,6 +3025,10 @@ function initializeScheduleTools() {
 
 function setupScheduleTools() {
   if (departmentViewOnly) return;
+  initDepartmentCandidates({ departmentKey: managedDepartment.key, onAdded: () => runTimesheetTask(async () => {
+    if (dirty) { setSaveStatus('Сотрудник добавлен — сохраните правки и обновите табель', 'busy'); return; }
+    await loadCurrentMonth();
+  }) });
 
   initAdminTimesheetSnapshots({
     getContext: (scope) => monthDataLoaded ? ({ year, month, departmentKey: managedDepartment.key,

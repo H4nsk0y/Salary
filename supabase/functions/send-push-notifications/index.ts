@@ -190,8 +190,10 @@ serve(async (req) => {
     const isShiftUnavailable = type === "shift_unavailable";
     const isInactiveUsersReport = type === "owner_inactive_users_report";
     const isOwnerLogin = type === "owner_login";
+    const isOwnerSystem = type === 'owner_client_error' || type === 'owner_user_registered';
+    const isOwnerAlert = isOwnerLogin || isOwnerSystem;
     const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const trustedCron = (isInactiveUsersReport || isOwnerLogin) && Boolean(cronSecret) && constantTimeEqual(
+    const trustedCron = (isInactiveUsersReport || isOwnerAlert) && Boolean(cronSecret) && constantTimeEqual(
       req.headers.get("x-cron-secret") || "",
       cronSecret,
     );
@@ -199,7 +201,7 @@ serve(async (req) => {
     const lookbackMinutes = Math.min(60, Math.max(1, Number(body.lookbackMinutes) || 10));
     const limit = Math.min(200, Math.max(1, Number(body.limit) || 100));
 
-    if (!departmentKey && !allUsers && !isPushTest && !isIdeaSubmitted && !isInactiveUsersReport && !isOwnerLogin) {
+    if (!departmentKey && !allUsers && !isPushTest && !isIdeaSubmitted && !isInactiveUsersReport && !isOwnerAlert) {
       return jsonResponse({ error: "DEPARTMENT_REQUIRED" }, 400);
     }
 
@@ -208,7 +210,7 @@ serve(async (req) => {
       : null;
     const allowed = trustedCron
       ? true
-      : isOwnerLogin
+      : isOwnerAlert
       ? await verifyOwnerAccess({ supabaseUrl, supabaseAnonKey, authorization })
       : isPushTest
       ? Boolean(authenticatedUserId)
@@ -241,10 +243,10 @@ serve(async (req) => {
       return jsonResponse({ error: "ACCESS_DENIED" }, 403);
     }
 
-    const ownerRecipient = isOwnerLogin && !trustedCron
+    const ownerRecipient = isOwnerAlert && !trustedCron
       ? await getAuthenticatedUserId({ supabaseUrl, supabaseAnonKey, authorization })
       : null;
-    if (isOwnerLogin && !trustedCron && !ownerRecipient) {
+    if (isOwnerAlert && !trustedCron && !ownerRecipient) {
       return jsonResponse({ error: "ACCESS_DENIED" }, 403);
     }
 
@@ -302,7 +304,7 @@ serve(async (req) => {
       notificationsQuery = notificationsQuery
         .eq("department_key", departmentKey)
         .eq("actor_user_id", authenticatedUserId);
-    } else if (!allUsers && !isOwnerLogin) {
+    } else if (!allUsers && !isOwnerAlert) {
       notificationsQuery = notificationsQuery.eq("department_key", departmentKey);
     }
 
@@ -311,6 +313,10 @@ serve(async (req) => {
           p_user_id: ownerRecipient,
           p_lookback_minutes: Math.trunc(lookbackMinutes),
           p_limit: Math.trunc(limit),
+        })
+      : isOwnerSystem
+      ? await serviceClient.rpc('claim_owner_system_push', {
+          p_type: type, p_user_id: ownerRecipient, p_limit: Math.trunc(limit),
         })
       : await notificationsQuery.order("created_at", { ascending: false }).limit(limit);
 

@@ -14,6 +14,7 @@ import {
 } from "./db.js";
 import { checklistProgress } from "./shiftChecklist.js?v=20260913-2";
 import { buildEnterpriseStaffing } from "./enterpriseStaffing.js";
+import { isFestiveSeason, isLocalFestivePreview } from './features/festiveBootstrap.js';
 
 const canvas = document.getElementById("scene");
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -59,7 +60,22 @@ let lastFrame = 0;
 let wakeLock = null;
 let building = { x: 0, y: 0, vx: 125, vy: 93 };
 const buildingImage = new Image();
-buildingImage.src = "./images/app-icon-512.png";
+let buildingIsFestive = false;
+function syncBuildingTheme() {
+  let preview = false;
+  try { preview = sessionStorage.getItem('alvisa.festive.preview') === '1'; } catch { /* Optional preview. */ }
+  buildingIsFestive = isFestiveSeason() || isLocalFestivePreview(location.href, preview);
+  const source = new URL(buildingIsFestive ? './images/festive-loader-v1.webp' : './images/app-icon-512.png', location.href).href;
+  if (buildingImage.src !== source) buildingImage.src = source;
+}
+buildingImage.addEventListener('error', () => {
+  if (!buildingIsFestive) return;
+  buildingIsFestive = false;
+  buildingImage.src = './images/app-icon-512.png';
+});
+syncBuildingTheme();
+setInterval(syncBuildingTheme, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBuildingTheme(); });
 const pointer = { x: 0, y: 0, active: false, dragging: false };
 let idleTimer = null;
 let shiftBoardLoaded = false;
@@ -178,11 +194,12 @@ function bouncingBuilding(delta) {
     building.y += building.vy * delta;
   }
   const halfWidth = Math.min(92, width * .22);
-  const halfHeight = Math.min(55, height * .13);
+  const halfHeight = buildingIsFestive ? halfWidth * (buildingImage.naturalHeight || 334) / (buildingImage.naturalWidth || 500) : Math.min(55, height * .13);
   if (building.x <= halfWidth || building.x >= width - halfWidth) { building.vx *= -1; building.x = Math.max(halfWidth, Math.min(width - halfWidth, building.x)); }
   if (building.y <= halfHeight || building.y >= height - halfHeight) { building.vy *= -1; building.y = Math.max(halfHeight, Math.min(height - halfHeight, building.y)); }
   if (buildingImage.complete && buildingImage.naturalWidth) {
-    ctx.drawImage(buildingImage, 55, 155, 405, 220, building.x - halfWidth, building.y - halfHeight, halfWidth * 2, halfHeight * 2);
+    if (buildingIsFestive) ctx.drawImage(buildingImage, building.x - halfWidth, building.y - halfHeight, halfWidth * 2, halfHeight * 2);
+    else ctx.drawImage(buildingImage, 55, 155, 405, 220, building.x - halfWidth, building.y - halfHeight, halfWidth * 2, halfHeight * 2);
   }
 }
 

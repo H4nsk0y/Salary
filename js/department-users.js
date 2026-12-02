@@ -112,7 +112,7 @@ async function edit(user) {
     ["tab_number", "Табельный номер", null, "text"],
     ["branch", "Филиал", BRANCH_OPTIONS],
     ["employment_date", "Дата трудоустройства", null, "date"],
-    ["weekly_hours", "Норма недели", [["", "Не указана"], ["40", "40 часов"], ["35", "35 часов"]]],
+    ["weekly_hours", "Норма недели", [["", "Не указана"], ["40", "40 часов"], ["36", "36 часов"], ["35", "35 часов"]]],
     ["oklad", "Оклад, ₽", null, "number"],
   ]) {
     const label = element("label", title);

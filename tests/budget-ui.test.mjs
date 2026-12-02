@@ -619,7 +619,7 @@ test("budget desktop/mobile, cloud compatibility, mutations, conflict and access
       await page.locator('.guide-toc a[href="#reserve"]').click();
       assert.ok((await page.locator('#reserve').boundingBox()).y >= 65);
       await page.goto(base + '/updates.html');
-      const release = page.locator('.updates-release-latest');
+      const release = page.locator('.updates-list article').filter({ hasText: 'Обновление 41.0' });
       assert.match(await release.innerText(), /Обновление 41\.0/);
       assert.match(await release.innerText(), /активной разработки/);
       assert.equal(await release.locator('a[href="budget-help.html"]').count(), 1);

@@ -1,12 +1,14 @@
 import { stopBackgroundMusic } from "../backgroundMusic.js";
 import { mountFestiveHunt } from "./festiveHunt.js";
 import { isFestiveHuntSeason, FESTIVE_HUNT_START, FESTIVE_HUNT_END } from './festiveHuntModel.js';
+import { mountFestiveSleigh } from './festiveSleigh.js';
+import { chooseFestiveTrack, FESTIVE_TRACK_MODE } from './festivePlaylist.js';
 
 const MUSIC_KEY = "alvisa.festive2026.music";
 const POSITION_KEY = "alvisa.festive2026.position";
 const SNOW_KEY = "alvisa.festive2026.snow";
 const CLAIM_EVENT = "alvisa:audio-claim";
-const TRACK_URL = new URL("../../media/festive-new-year-160k.mp3", import.meta.url).href;
+const ACTIVATION_KEY = 'alvisa.festive2026.activation';
 
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -16,6 +18,7 @@ function write(key, value) {
 }
 
 export function mountFestiveEvent() {
+  const disposeSleigh = mountFestiveSleigh();
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("../../styles/festive-event.css", import.meta.url).href;
@@ -50,6 +53,8 @@ export function mountFestiveEvent() {
   let blocked = false;
   let disposed = false;
   let audio = null;
+  let activation = Math.max(0, Number(read(ACTIVATION_KEY)) || 0);
+  let currentTrack = chooseFestiveTrack(Date.now(), activation);
   let frame = 0;
   let previousTime = 0;
   let width = 0;
@@ -85,7 +90,7 @@ export function mountFestiveEvent() {
   function updateButtons() {
     const playing = musicEnabled && audio && !audio.paused;
     const musicLabel = blocked ? "Продолжить новогоднюю музыку" : playing ? "Выключить новогоднюю музыку" : "Включить новогоднюю музыку";
-    musicButton.title = musicLabel;
+    musicButton.title = currentTrack?.title ? `${musicLabel} · ${currentTrack.title}` : musicLabel;
     musicButton.setAttribute("aria-label", musicLabel);
     musicButton.setAttribute("aria-pressed", String(Boolean(playing)));
     musicButton.classList.toggle("is-muted", !playing);
@@ -98,7 +103,7 @@ export function mountFestiveEvent() {
   }
 
   function savePosition() {
-    if (audio) write(POSITION_KEY, String(audio.currentTime || 0));
+    if (audio && currentTrack) write(`${POSITION_KEY}.${currentTrack.id}`, String(audio.currentTime || 0));
   }
   function stopMusic(persist = true) {
     musicEnabled = false;
@@ -108,18 +113,26 @@ export function mountFestiveEvent() {
     if (persist) write(MUSIC_KEY, "0");
     updateButtons();
   }
-  async function playMusic() {
+  async function playMusic({ advance = false } = {}) {
+    if (advance && FESTIVE_TRACK_MODE === 'activation') { activation++; write(ACTIVATION_KEY, String(activation)); }
+    const track = chooseFestiveTrack(Date.now(), activation);
+    if (!track) return;
+    if (currentTrack?.id !== track.id) {
+      savePosition(); audio?.pause(); audio = null;
+    }
+    currentTrack = track;
     window.dispatchEvent(new CustomEvent(CLAIM_EVENT, { detail: { source: "festive" } }));
     stopBackgroundMusic();
     musicEnabled = true;
     write(MUSIC_KEY, "1");
     if (!audio) {
-      audio = new Audio(TRACK_URL);
+      audio = new Audio(new URL(track.src, import.meta.url).href);
       audio.loop = true;
       audio.preload = "none";
       audio.volume = 0.25;
       audio.addEventListener("loadedmetadata", () => {
-        const position = Number(read(POSITION_KEY));
+        const stored = read(`${POSITION_KEY}.${track.id}`) ?? (track.id === 'festive-original' ? read(POSITION_KEY) : null);
+        const position = Number(stored);
         if (position > 0 && position < audio.duration) audio.currentTime = position;
       }, { once: true });
       audio.addEventListener("timeupdate", () => {
@@ -146,7 +159,7 @@ export function mountFestiveEvent() {
   }
   musicButton.addEventListener("click", () => {
     if (musicEnabled && !blocked) stopMusic();
-    else void playMusic();
+    else void playMusic({ advance: true });
   });
 
   function resize() {
@@ -213,12 +226,17 @@ export function mountFestiveEvent() {
   syncSnow();
   void refreshHunt();
   const huntTimer = setInterval(refreshHunt, 60000);
+  const playlistTimer = setInterval(() => {
+    if (musicEnabled && !document.hidden && chooseFestiveTrack(Date.now(), activation)?.id !== currentTrack?.id) void playMusic();
+  }, 60000);
   scheduleHuntBoundary();
   document.addEventListener('visibilitychange', refreshHunt);
   if (musicEnabled) void playMusic();
   return () => {
     disposed = true;
+    disposeSleigh();
     clearInterval(huntTimer);
+    clearInterval(playlistTimer);
     clearTimeout(huntBoundary);
     document.removeEventListener('visibilitychange', refreshHunt);
     disposeHunt?.();

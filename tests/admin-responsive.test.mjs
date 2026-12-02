@@ -19,5 +19,5 @@ test("mobile action groups are centered and only touch screens disable the stick
   assert.match(styles, /\.admin-tool-groups \{\s*width: 100%;\s*justify-content: center;/);
   assert.match(styles, /\.admin-action-buttons \{\s*width: 100%;\s*justify-content: center;/);
   assert.match(styles, /\.top-table-scroll \{\s*position: sticky;\s*top: calc\(148px \+ env\(safe-area-inset-top, 0px\)\);/);
-  assert.match(styles, /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.top-table-scroll \{\s*position: relative;/);
+  assert.match(styles, /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.top-table-scroll \{\s*display: none;/);
 });

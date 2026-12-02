@@ -7,6 +7,7 @@ import {
 import { alertDialog, confirmDialog } from "./modal.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
 import { POSITION_OPTIONS, BRANCH_OPTIONS } from "./features/employeeProfileOptions.js";
+import { getWeeklyHoursByProfile, normalizeWeeklyHours } from './features/timesheetValues.js';
 
 const MONTH_NAMES = [
   "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -271,7 +272,7 @@ export function setupOwnerUserControl({
       summary.append(
         createInfoItem("Email", row.email || "—"),
         createInfoItem("Оклад", formatMoney(row.oklad)),
-        createInfoItem("Норма недели", `${Number(row.weekly_hours) === 35 ? 35 : 40} ч`),
+        createInfoItem("Норма недели", `${getWeeklyHoursByProfile(row)} ч`),
         createInfoItem("Отдел", row.department_name || "Без отдела", row.department_key ? "ok" : "warn"),
         createInfoItem("Последний вход", formatDate(row.last_sign_in_at, true)),
         createInfoItem("Активные сессии", String(row.active_session_count ?? 0)),
@@ -287,7 +288,7 @@ export function setupOwnerUserControl({
     if (genderSelect) genderSelect.value = row.gender || "";
     if (tabNumberInput) tabNumberInput.value = row.tab_number || "";
     if (branchSelect) branchSelect.value = row.branch || "";
-    if (weeklyHoursSelect) weeklyHoursSelect.value = Number(row.weekly_hours) === 35 ? "35" : "40";
+    if (weeklyHoursSelect) weeklyHoursSelect.value = String(normalizeWeeklyHours(row.weekly_hours) ?? 40);
     if (employmentDateInput) employmentDateInput.value = row.employment_date || "";
     if (okladInput) okladInput.value = row.oklad == null ? "" : String(row.oklad);
 
