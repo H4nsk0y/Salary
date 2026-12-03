@@ -1,4 +1,5 @@
 (() => {
+  void import("./performanceTelemetry.js").catch(() => {});
   window.__alvisaEarlyErrors = [];
   const capture = (kind, reason, context = {}) => {
     const message = String(reason?.message || reason || "");

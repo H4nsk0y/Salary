@@ -819,6 +819,7 @@ async function loadAnalytics(options = {}) {
 
     renderAll();
     renderClientErrors();
+    void import("./features/ownerPerformance.js").then(({ loadOwnerPerformance }) => loadOwnerPerformance()).catch(() => {});
 
     const now = new Date();
     if (updatedAtPill) {

@@ -1,4 +1,5 @@
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";
+import { beginPageTiming } from "./performanceTelemetry.js";
 
 const NOTICE_STYLE_ID = "alvisaConnectionNoticeStyle";
 const NOTICE_ID = "alvisaConnectionNotice";
@@ -275,6 +276,7 @@ export function createSupabaseFetch(nativeFetch = globalThis.fetch) {
   return async function supabaseFetchWithNotice(input, init) {
     const fetchImpl = typeof nativeFetch === "function" ? nativeFetch : globalThis.fetch;
     const pageLoadToken = beginPageDataRequest();
+    const finishTiming = beginPageTiming("api");
     let slowTimer = null;
     let failed = false;
 
@@ -304,6 +306,7 @@ export function createSupabaseFetch(nativeFetch = globalThis.fetch) {
     } finally {
       if (slowTimer) window.clearTimeout(slowTimer);
       finishPageDataRequest(pageLoadToken, { failed });
+      finishTiming(failed ? "failed" : "ok");
     }
   };
 }

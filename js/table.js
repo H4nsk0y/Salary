@@ -1,6 +1,9 @@
 
 import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate } from "./calc.js?v=20261203-1";
 import { requireSession } from "./auth.js";
+import { beginPageTiming } from "./performanceTelemetry.js";
+import { paymentCountdown, moscowDay } from "./features/paymentTime.js";
+import { hasRecordedPaidLeavePayment, syncPaidLeavePaymentControls, bindNoPaidLeavePayment } from "./features/paidLeavePayments.js";
 import { readableClientError } from "./clientErrorInsights.js";
 import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
 import { resolvePaymentDate as resolveCalendarPaymentDate } from "./features/paymentCalendar.js";
@@ -518,82 +521,6 @@ function parseHoursOrLeave(raw) {
   return { kind: "hours", hours: n };
 }
 
-function hasExtraLeavePaymentCode() {
-  for (let i = 0; i < leaveType.length; i++) {
-    const t = normalizeLeaveTypeLegacy(leaveType[i]);
-    if (t === "vac_paid" || t === "edu_paid" || t === "sick") return true;
-  }
-  return false;
-}
-
-function readLeavePayoutState() {
-  const raw = String(leavePayoutInput?.value ?? "").trim();
-  if (!raw) {
-    return { raw: "", hasValue: false, amount: 0 };
-  }
-
-  const amount = parseNumber(raw);
-  return {
-    raw,
-    hasValue: true,
-    amount: Number.isFinite(amount) ? Math.max(0, amount) : NaN,
-  };
-}
-
-function syncLeavePayoutInputState() {
-  if (!leavePayoutInput) return;
-
-  const hasCode = hasExtraLeavePaymentCode();
-  const current = readLeavePayoutState();
-
-  leavePayoutInput.disabled = !hasCode;
-  leavePayoutInput.classList.toggle("opacity-50", !hasCode);
-  leavePayoutInput.classList.toggle("cursor-not-allowed", !hasCode);
-
-  if (!hasCode) {
-    leavePayoutInput.setAttribute("aria-disabled", "true");
-    leavePayoutInput.placeholder = "Сначала поставьте ОТ, У или Б";
-  } else {
-    leavePayoutInput.removeAttribute("aria-disabled");
-    leavePayoutInput.placeholder = "Напр. 12450";
-  }
-
-  if (!leavePayoutHint) return;
-
-  if (!hasCode && !current.hasValue) {
-    leavePayoutHint.textContent =
-      "Поле станет доступно, когда в табеле появится хотя бы один код ОТ, У или Б.";
-    return;
-  }
-
-  if (!hasCode && current.hasValue) {
-    leavePayoutHint.textContent =
-      "Сумма указана, но в табеле нет кодов ОТ, У или Б. Добавьте код или очистите сумму.";
-    return;
-  }
-
-  leavePayoutHint.textContent =
-    "Сюда можно внести фактически полученную сумму за отпуск, учебный отпуск или больничный.";
-}
-
-function validateLeavePayoutInput() {
-  const state = readLeavePayoutState();
-
-  if (!state.hasValue) return true;
-  if (!Number.isFinite(state.amount)) {
-    setError("Сумма отпускных / учебного отпуска / больничного должна быть числом.");
-    return false;
-  }
-  if (state.amount <= 0) return true;
-
-  if (!hasExtraLeavePaymentCode()) {
-    setError("Указаны отпускные / учебный отпуск / больничный, но в табеле нет кодов ОТ, У или Б.");
-    return false;
-  }
-
-  return true;
-}
-
 function formatMoneyForInput(value) {
   if (value == null) return "";
   if (typeof value === "string" && value.trim() === "") return "";
@@ -705,6 +632,8 @@ let suppressActualInputSync = false;
 let personalSharedMarksChanged = false;
 let productionCalendarVersion = null;
 let paymentCountdownTimer = null;
+let nearestCountdownPayment = null;
+let countdownDay = "";
 let paymentCountdownRunId = 0;
 const paymentMarksCache = new Map();
 let vacationPayEstimateRunId = 0;
@@ -900,8 +829,7 @@ function hasMainActualValues(actual) {
 }
 
 function hasPaidLeaveNetActualValue(actual) {
-  if (!actual) return false;
-  return normalizeEnteredMoneyNumber(actual.paidLeaveNet) !== null;
+  return hasRecordedPaidLeavePayment(actual);
 }
 
 function hasTaxAdjustmentActualValue(actual) {
@@ -949,11 +877,11 @@ function computeCurrentPaySummaryStatus() {
   return "changed_after_confirm";
 }
 
-function parseMoneyInputValue(inputEl) {
+function parseMoneyInputValue(inputEl, { allowZero = false } = {}) {
   const raw = String(inputEl?.value ?? "").trim();
   if (!raw) return null;
   const n = parseNumber(raw);
-  return normalizeEnteredMoneyNumber(n);
+  return allowZero && n === 0 ? 0 : normalizeEnteredMoneyNumber(n);
 }
 
 function setMoneyInputValue(inputEl, value) {
@@ -994,7 +922,7 @@ function getActualDraftFromInputs() {
     net: derivedNet,
     advance,
     remaining,
-    paidLeaveNet: parseMoneyInputValue(actualPaidLeaveNetInput),
+    paidLeaveNet: parseMoneyInputValue(actualPaidLeaveNetInput, { allowZero: true }),
     paidLeaveTax: parseMoneyInputValue(actualPaidLeaveTaxInput),
     confirmedAt: currentPaySummary.actual?.confirmedAt ?? null,
     confirmedCalculatedSignature: currentPaySummary.actual?.confirmedCalculatedSignature ?? null,
@@ -1061,38 +989,13 @@ function monthHasAnyTimesheetEntries() {
 }
 
 function syncPaidLeaveControls() {
-  const hasPaidLeaveCode = monthHasPaidLeaveCodes();
-  const hasPaidLeaveNetValue = hasPaidLeaveNetActualValue(currentPaySummary.actual);
-
-  const netEnabled = hasPaidLeaveCode || hasPaidLeaveNetValue;
-
-  if (actualPaidLeaveNetInput) {
-    actualPaidLeaveNetInput.disabled = !netEnabled;
-    actualPaidLeaveNetInput.classList.toggle("opacity-60", !netEnabled);
-    actualPaidLeaveNetInput.classList.toggle("cursor-not-allowed", !netEnabled);
-  }
-
+  syncPaidLeavePaymentControls({ input: actualPaidLeaveNetInput,
+    checkbox: document.getElementById("noPaidLeavePayment"), hint: paidLeaveHint, actual: currentPaySummary.actual });
   if (actualPaidLeaveTaxInput) {
     actualPaidLeaveTaxInput.disabled = false;
     actualPaidLeaveTaxInput.classList.remove("opacity-60", "cursor-not-allowed");
   }
 
-  if (!paidLeaveHint) return;
-
-  if (hasPaidLeaveCode) {
-    paidLeaveHint.textContent =
-      "Если в табеле есть ОТ, У или Б, можно указать сумму выплаты.";
-    return;
-  }
-
-  if (hasPaidLeaveNetValue) {
-    paidLeaveHint.textContent =
-      "Сумма выплаты сохранена, но сейчас в табеле нет кодов ОТ, У или Б. Проверьте месяц.";
-    return;
-  }
-
-  paidLeaveHint.textContent =
-    "Поле с отпускными и пр. станет доступно, когда в табеле появится код ОТ, У или Б.";
 }
 
 
@@ -1166,6 +1069,8 @@ function setupTableMoneyControls() {
 }
 
 function setupActualMoneyControls() {
+  bindNoPaidLeavePayment({ checkbox: document.getElementById("noPaidLeavePayment"), input: actualPaidLeaveNetInput,
+    onChange: () => { syncActualStateFromInputs(); recalcAll(); scheduleSave(); } });
   const actualInputs = [
     actualAdvanceInput,
     actualRemainingInput,
@@ -1258,7 +1163,7 @@ function setupActualMoneyControls() {
       suppressActualInputSync = true;
       setMoneyInputValue(actualAdvanceInput, parsed.advance);
       setMoneyInputValue(actualRemainingInput, parsed.remaining);
-      setMoneyInputValue(actualPaidLeaveNetInput, parsed.paidLeaveNet || null);
+      setMoneyInputValue(actualPaidLeaveNetInput, parsed.paidLeaveNet ?? null);
       setMoneyInputValue(actualPaidLeaveTaxInput, parsed.withheld);
       suppressActualInputSync = false;
       syncActualNetInputUi();
@@ -1442,7 +1347,7 @@ function paymentTypeLabel(type) {
 }
 
 async function findNearestPayment(now = new Date()) {
-  const today = startOfLocalDay(now);
+  const today = moscowDay(now);
   const candidates = [];
 
   for (let offset = 0; offset <= 4; offset += 1) {
@@ -1474,7 +1379,7 @@ function renderPaymentCountdown(payment, now = new Date()) {
     return;
   }
 
-  const today = startOfLocalDay(now);
+  const today = moscowDay(now);
   const paymentDay = startOfLocalDay(payment.paymentDate);
   const isToday = paymentDay.getTime() === today.getTime();
   const type = paymentTypeLabel(payment.type);
@@ -1484,17 +1389,16 @@ function renderPaymentCountdown(payment, now = new Date()) {
   paymentCountdownCard.classList.toggle("is-today", isToday);
   paymentCountdownHint.textContent = `${type} — ${formatPaymentDate(payment.paymentDate)}${moveText}`;
 
-  if (isToday) {
+  const date = `${paymentDay.getFullYear()}-${String(paymentDay.getMonth() + 1).padStart(2, "0")}-${String(paymentDay.getDate()).padStart(2, "0")}`;
+  const countdown = paymentCountdown(date, now.getTime());
+  if (!countdown) return;
+  paymentCountdownHint.textContent += " · ориентир 13:00 МСК";
+  if (isToday && countdown.elapsed) {
     paymentCountdownValue.textContent = "Ожидайте выплату сегодня";
     return;
   }
 
-  const diffMs = Math.max(0, paymentDay.getTime() - now.getTime());
-  const totalHours = Math.max(1, Math.ceil(diffMs / (60 * 60 * 1000)));
-  const daysLeft = Math.floor(totalHours / 24);
-  const hoursLeft = totalHours % 24;
-
-  paymentCountdownValue.textContent = `${daysLeft} д ${hoursLeft} ч`;
+  paymentCountdownValue.textContent = countdown.text.slice(1, -1);
 }
 
 async function updatePaymentCountdown() {
@@ -1505,6 +1409,8 @@ async function updatePaymentCountdown() {
   const now = new Date();
   const payment = await findNearestPayment(now);
   if (runId !== paymentCountdownRunId) return;
+  nearestCountdownPayment = payment;
+  countdownDay = moscowDay(now).toDateString();
   renderPaymentCountdown(payment, now);
 }
 
@@ -1515,7 +1421,14 @@ function requestPaymentCountdownUpdate() {
 function startPaymentCountdownTimer() {
   if (paymentCountdownTimer) return;
   requestPaymentCountdownUpdate();
-  paymentCountdownTimer = window.setInterval(requestPaymentCountdownUpdate, 60 * 1000);
+  paymentCountdownTimer = window.setInterval(() => {
+    const now = new Date();
+    if (countdownDay && countdownDay !== moscowDay(now).toDateString()) {
+      countdownDay = moscowDay(now).toDateString();
+      requestPaymentCountdownUpdate();
+    }
+    if (nearestCountdownPayment) renderPaymentCountdown(nearestCountdownPayment, now);
+  }, 1000);
 }
 
 function getPreviousVacationPayMonths(baseYear, baseMonth) {
@@ -1607,6 +1520,9 @@ async function calculateVacationPayEstimate(baseYear, baseMonth, vacationDays) {
 function renderVacationPayEstimateIdle() {
   currentVacationPayEstimate = null;
   if (vacationPayEstimateEl) {
+    const frame = numberAnimationFrames.get(vacationPayEstimateEl);
+    if (frame) cancelAnimationFrame(frame);
+    numberAnimationFrames.delete(vacationPayEstimateEl);
     vacationPayEstimateEl.textContent = "—";
     vacationPayEstimateEl.dataset.value = "";
   }
@@ -1660,6 +1576,13 @@ function requestVacationPayEstimateUpdate() {
 
   const runId = ++vacationPayEstimateRunId;
   const vacationDays = countCurrentVacationPayDays();
+
+  if (hasPaidLeaveNetActualValue(currentPaySummary.actual) && Number(currentPaySummary.actual.paidLeaveNet) === 0) {
+    renderVacationPayEstimateIdle();
+    vacationPayEstimateEl.textContent = "Без выплаты";
+    if (vacationPayEstimateHint) vacationPayEstimateHint.textContent = "Отмечено: отдельной выплаты за этот месяц не было.";
+    return;
+  }
 
   if (vacationDays <= 0) {
     renderVacationPayEstimateIdle();
@@ -1897,17 +1820,10 @@ function renderPayWarnings(calculated) {
     });
   }
 
-  if (hasPaidLeaveNetFact && !hasPaidLeaveCode) {
-    warnings.push({
-      tone: "warn",
-      text: "Указана сумма за отпуск, учебный отпуск или больничный, но в табеле нет кодов ОТ, У или Б.",
-    });
-  }
-
   if (hasPaidLeaveCode && !hasPaidLeaveNetFact) {
     warnings.push({
-      tone: "warn",
-      text: "В табеле есть код ОТ, У или Б, но сумма выплаты не указана. Из-за этого сумма за месяц и год может быть неточной.",
+      tone: "neutral",
+      text: "Дни ОТ, У или Б не означают выплату в этом месяце. Укажите только полученную здесь сумму либо отметьте, что отдельной выплаты не было.",
     });
   }
 
@@ -1915,7 +1831,7 @@ function renderPayWarnings(calculated) {
     const insight = buildPayDifferenceInsight({
       actual,
       calculated,
-      paidLeaveEstimate: currentVacationPayEstimate,
+      paidLeaveEstimate: hasPaidLeaveNetFact && Number(actual.paidLeaveNet) === 0 ? null : currentVacationPayEstimate,
     });
 
     if (insight?.amount >= 1) {
@@ -3715,6 +3631,8 @@ function queueAdjacentMonthPrefetch(targetYear, targetMonth) {
 }
 
 async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
+  const finishDataTiming = beginPageTiming("data");
+  let finishRenderTiming = () => {};
   setSaveStatus("Загружаю…", "busy");
   try {
     await draftSeedReady;
@@ -3725,6 +3643,8 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
       listMyTimesheetsBefore(targetYear, targetMonth, { withPayload: true }),
       getProductionCalendarMonth(targetYear, targetMonth, { branch: profileBranch }),
     ]);
+    finishDataTiming();
+    finishRenderTiming = beginPageTiming("render");
     year = targetYear;
     month = targetMonth;
     buildTableForMonth();
@@ -3763,8 +3683,11 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
     }
     queueAdjacentMonthPrefetch(targetYear, targetMonth);
     if (!isDraftMode) cachePersonalTimesheet(currentPayload());
+    finishRenderTiming();
     return true;
   } catch (e) {
+    finishDataTiming("failed");
+    finishRenderTiming("failed");
     setSaveStatus("Ошибка загрузки", "err");
     setError(e?.message || "Не удалось загрузить табель.");
     return false;

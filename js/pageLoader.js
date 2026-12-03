@@ -1,3 +1,5 @@
+import { finishPageTiming } from "./performanceTelemetry.js";
+
 const LOADER_ID = "alvisaPageLoader";
 const SLOW_REQUEST_MS = 8000;
 const SETTLE_DELAY_MS = 120;
@@ -131,6 +133,7 @@ function finishLoader() {
     const loader = document.getElementById(LOADER_ID);
     if (!loader) return;
     if (criticalLoadFailed || initialLoadFailed) {
+      finishPageTiming("failed");
       clearBootSafetyTimer();
       setStatus("Не удалось загрузить данные страницы. Проверьте VPN и повторите попытку.");
       loader.classList.add("is-slow");
@@ -146,6 +149,7 @@ function finishLoader() {
       setTimeout(() => {
         document.documentElement.classList.remove("alvisa-loader-primed");
         loader.remove();
+        finishPageTiming();
       }, 360);
     }, 80);
   }, SETTLE_DELAY_MS);

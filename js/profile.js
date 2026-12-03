@@ -53,7 +53,7 @@ import { confirmDialog } from "./modal.js";
 import { bindLogoutConfirmation } from "./features/logoutConfirmation.js";
 import { openIdeaDialog } from "./ideaDialog.js?v=20260921-1";
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";
-import { buildDecemberForecast, estimateYearEndReserve } from "./yearEndReserve.js?v=20260822-1";
+import { buildDecemberForecast, estimateYearEndReserve, getMonthlyForecastRates, confirmedMonthNet } from "./yearEndReserve.js?v=20261203-4";
 import {
   CHATEAU_ALVISA_BRANCH,
   DEFAULT_DAY_HOURS,
@@ -1140,45 +1140,6 @@ function resolveMoneySummaryFromPayload(payload, profile) {
   };
 }
 
-function isCompensatoryLeaveForYear(lt) {
-  const t = normalizeLeaveTypeLegacy(lt);
-  return t === "sick" ||
-    t === "vac_unpaid" ||
-    t === "vac_unpaid_required" ||
-    t === "edu_paid" ||
-    t === "edu_unpaid";
-}
-
-function computeCompensatoryLeaveHours(payload) {
-  if (!payload || typeof payload !== "object") return 0;
-
-  const y = safeNum(payload.year);
-  const m = safeNum(payload.month);
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const baseDayHours = resolveBaseDayHoursForPayload(payload);
-
-  const isHoliday = Array.isArray(payload.isHoliday) ? payload.isHoliday : new Array(daysInMonth).fill(false);
-  const isTransferredOff = Array.isArray(payload.isTransferredOff) ? payload.isTransferredOff : new Array(daysInMonth).fill(false);
-  const isShortDay = Array.isArray(payload.isShortDay) ? payload.isShortDay : new Array(daysInMonth).fill(false);
-  const leaveType = Array.isArray(payload.leaveType) ? payload.leaveType : new Array(daysInMonth).fill(null);
-
-  let effectiveHours = 0;
-  for (let i = 0; i < daysInMonth; i++) {
-    if (!isCompensatoryLeaveForYear(leaveType[i])) continue;
-    effectiveHours += getPayloadNormHoursForDay({
-      y,
-      m,
-      index: i,
-      baseDayHours,
-      isHoliday,
-      isTransferredOff,
-      isShortDay,
-    });
-  }
-
-  return effectiveHours;
-}
-
 function computeMonthOvertimeSigned(payload) {
   if (!payload || typeof payload !== "object") return 0;
 
@@ -1242,12 +1203,7 @@ function buildReserveMonthInput(row) {
 
   const baseDayHours = resolveBaseDayHoursForPayload(payload, currentProfile);
   const calculatedRaw = payload?.paySummary?.calculated ?? payload?.paySummary ?? {};
-  const monthNormRaw = Number(calculatedRaw?.monthNorm);
-  const monthNorm = monthNormRaw > 0
-    ? monthNormRaw
-    : computeCalendarNormFromPayload(payload, baseDayHours);
-  const snapshot = resolveMoneySnapshotFromPayload(payload, currentProfile);
-  const effectiveOklad = Number(snapshot?.effectiveOkladSnapshot);
+  const rates = getMonthlyForecastRates(payload, currentProfile, computeCalendarNormFromPayload(payload, baseDayHours));
 
   const dayHours = Array.isArray(payload.dayHours) ? payload.dayHours : [];
   const nightHours = Array.isArray(payload.nightHours) ? payload.nightHours : [];
@@ -1260,32 +1216,39 @@ function buildReserveMonthInput(row) {
 
   let overtimeHourlyGross = 0;
   let holidayExtraNet = 0;
-  if (effectiveOklad > 0 && monthNorm > 0) {
-    const baseHourlyGross = effectiveOklad / monthNorm;
+  if (rates.baseHourlyGross > 0) {
+    const baseHourlyGross = rates.baseHourlyGross;
     const standardHourlyGross = baseHourlyGross * (1 + BONUS_RATE);
     const nightShare = workedNonHolidayHours > 0
       ? Math.min(1, nonHolidayNightHours / workedNonHolidayHours)
       : 0;
     overtimeHourlyGross = standardHourlyGross + baseHourlyGross * NIGHT_EXTRA_RATE * nightShare;
 
-    const storedHolidayExtraGross = Number(calculatedRaw?.holidayExtraGross);
+    const storedHolidayExtraGross = calculatedRaw?.holidayExtraGross == null ? NaN : Number(calculatedRaw.holidayExtraGross);
     const holidayExtraGross = Number.isFinite(storedHolidayExtraGross)
       ? storedHolidayExtraGross
       : standardHourlyGross * holidayHours + baseHourlyGross * NIGHT_EXTRA_RATE * hNight;
-    holidayExtraNet = Math.max(0, holidayExtraGross * (1 - normalizeTaxRate(calculatedRaw?.taxRate)));
+    holidayExtraNet = Math.max(0, holidayExtraGross * (1 - rates.taxRate));
   }
 
-  const moneyState = getTimesheetMoneyState(payload);
+  const actualNet = confirmedMonthNet(payload);
+  const storedNet = calculatedRaw?.net == null ? NaN : Number(calculatedRaw.net);
+  const calculatedNet = Number.isFinite(storedNet) ? storedNet : rates.baseHourlyGross > 0
+    ? rates.baseHourlyGross * (workedHours * (1 + BONUS_RATE) + workedNightHours * NIGHT_EXTRA_RATE) * (1 - rates.taxRate) + holidayExtraNet
+    : null;
+  const balance = computeMonthOvertimeSigned(payload);
   return {
-    overtimeBalanceHours: computeMonthOvertimeSigned(payload),
-    compensatoryLeaveHours: computeCompensatoryLeaveHours(payload),
+    year: Number(row.year), month: Number(row.month),
+    overtimeBalanceHours: balance,
+    workedHours, personalNorm: workedHours - balance,
     holidayHours,
     holidayExtraNet,
     overtimeHourlyGross,
     workedNonHolidayHours,
-    calculatedNet: Number(calculatedRaw?.net),
-    actualNet: Number(moneyState.actual?.net),
-    actualConfirmed: moneyState.confirmed,
+    calculatedNet,
+    actualNet,
+    actualConfirmed: actualNet !== null,
+    taxRate: rates.taxRate, rateSource: rates.rateSource,
   };
 }
 
@@ -1294,15 +1257,11 @@ function buildYearEndForecast(rows) {
     .map(buildReserveMonthInput)
     .filter(Boolean);
   const reserve = estimateYearEndReserve(months, { taxRate: normalizeTaxRate(currentProfile?.tax_rate) });
-  const decemberRow = rows.find((row) => Number(row?.month) === 11);
-  const decemberPayload = decemberRow?.payload;
-  const decemberRaw = decemberPayload?.paySummary?.calculated ?? decemberPayload?.paySummary ?? {};
-  const decemberAutoNet = Number.isFinite(Number(decemberRaw?.net))
-    ? Number(decemberRaw.net)
-    : null;
+  const decemberInput = months.find((row) => row.month === 11);
 
   return {
-    ...buildDecemberForecast({ decemberAutoNet, reserve }),
+    ...buildDecemberForecast({ decemberAutoNet: decemberInput?.calculatedNet,
+      decemberActualNet: decemberInput?.actualConfirmed ? decemberInput.actualNet : null, reserve }),
     reserve,
   };
 }
@@ -1333,14 +1292,21 @@ function showYearEndForecastDialog(forecast, year) {
 
   const body = document.createElement("div");
   body.className = "year-end-forecast-body";
+  const moneyRange = (min, max = min) => min === null ? "Нет данных"
+    : Math.abs(min - max) < .01 ? formatMoney(min) : `от ${formatMoney(min)} до ${formatMoney(max)}`;
   const details = [
-    ["Авторасчет декабря", forecast.decemberAutoNet === null ? "Нет данных" : formatMoney(forecast.decemberAutoNet)],
-    ["Предполагаемая доплата за год", formatMoney(forecast.reserveNet)],
-    ["Ориентир на руки", forecast.expectedNet === null ? "Нет данных" : formatMoney(forecast.expectedNet)],
+    [forecast.decemberConfirmed ? "Декабрь: подтверждённый факт" : "Декабрь: авторасчёт", moneyRange(forecast.decemberBaseNet)],
+    ["Остаток доплаты за сверхурочные", forecast.reserve.unpricedHours > 0 ? "Неполная оценка: есть часы без ставки"
+      : moneyRange(forecast.reserve.overtimeReserveNet, forecast.reserve.overtimeReserveMaxNet)],
   ];
-  for (const [label, value] of details) {
+  if (forecast.reserve.confirmedHolidayMonths > 0) {
+    details.push(["Возможное расхождение по праздникам", formatMoney(forecast.reserve.holidayReserveNet)]);
+  }
+  details.push(["Декабрь + оценка доплат", moneyRange(forecast.expectedNet, forecast.expectedMaxNet)]);
+  for (const [index, [label, value]] of details.entries()) {
     const row = document.createElement("div");
     row.className = "year-end-forecast-row";
+    if (index === details.length - 1) row.classList.add("is-total");
     const labelEl = document.createElement("span");
     labelEl.textContent = label;
     const valueEl = document.createElement("strong");
@@ -1351,22 +1317,71 @@ function showYearEndForecastDialog(forecast, year) {
 
   const breakdown = document.createElement("p");
   breakdown.className = "year-end-forecast-breakdown";
-  breakdown.textContent = `В резерве: праздничные часы ${formatMoney(forecast.reserve.holidayReserveNet)}, переработка ${formatMoney(forecast.reserve.overtimeReserveNet)}.`;
+  breakdown.textContent = `Баланс года по личной норме: ${forecast.reserve.yearBalanceHours.toFixed(1)} ч. В оценке доплаты, после исключения праздников и зачёта недоработок: ${forecast.reserve.overtimeHours.toFixed(1)} ч.`;
+  const ledger = document.createElement("details");
+  ledger.className = "year-end-forecast-ledger";
+  ledger.open = true;
+  const summary = document.createElement("summary");
+  summary.textContent = "Помесячный расчёт";
+  const scroll = document.createElement("div");
+  scroll.className = "year-end-forecast-scroll";
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "region");
+  scroll.setAttribute("aria-label", "Помесячный расчёт доплат");
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  const holidayVisible = forecast.reserve.confirmedHolidayMonths > 0;
+  const columns = ["Месяц", "Личная норма / факт, ч", "Баланс, ч", "В оценке, ч", "Ставка до налога, ₽/ч", "Выплаты", "Остаток доплаты"];
+  if (holidayVisible) columns.push("Праздники, ₽");
+  for (const label of columns) {
+    const th = document.createElement("th"); th.scope = "col"; th.textContent = label; head.append(th);
+  }
+  const tbody = table.createTBody();
+  const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+  for (const month of forecast.reserve.monthly) {
+    const tr = tbody.insertRow();
+    const balance = Number(month.overtimeBalanceHours) || 0;
+    const values = [new Date(year, month.month, 1).toLocaleDateString("ru-RU", { month: "long" }),
+      `${number.format(month.personalNorm ?? 0)} / ${number.format(month.workedHours ?? 0)}`,
+      `${balance > 0 ? "+" : ""}${number.format(balance)}`, number.format(month.overtimeHours),
+      `${number.format(month.overtimeHourlyGross ?? 0)}${month.rateSource === "profile" ? " *" : ""}`, month.actualConfirmed ? "Факт" : "Авто",
+      month.unpricedHours > 0 ? "Нет ставки" : moneyRange(month.overtimeReserveNet, month.overtimeReserveMaxNet)];
+    if (holidayVisible) values.push(month.actualConfirmed && month.holidayHours > 0 ? formatMoney(month.holidayReserveNet) : "Нет подтверждения");
+    values.forEach((value, index) => {
+      const td = document.createElement(index === 0 ? "th" : "td");
+      if (index === 0) td.scope = "row";
+      td.textContent = value;
+      if (index === 4) td.title = month.rateSource === "profile"
+        ? "Снимка ставки нет: использован текущий профиль. Это приближённая оценка."
+        : "Ставка сохранённого месяца с премией и средней долей ночных часов этого месяца.";
+      tr.append(td);
+    });
+  }
+  scroll.append(table); ledger.append(summary, scroll);
   const note = document.createElement("p");
   note.className = "year-end-forecast-note";
-  const calibrationText = forecast.reserve.confirmedHolidayMonths > 0
-    ? `Доля по праздникам уточнена по ${forecast.reserve.confirmedHolidayMonths} подтвержденным месяцам.`
-    : "Для праздников пока используется предварительное допущение: половина повышенной части переносится на конец года.";
-  note.textContent = `${calibrationText} Переработка рассчитана как при годовом суммированном учете. Это ориентир, а не расчетный лист: порядок предприятия может отличаться.`;
-  body.append(breakdown, note);
+  note.textContent = `Это ориентир, а не расчетный лист. Ставка и налог берутся из каждого месяца, ночные учтены по средней доле этого месяца. Без распределения сверхурочных по утверждённым сменам показан диапазон оплаты 1,5–2 ставки; обычная уже оплаченная часть вычтена. Недоработки гасят ранние часы переработки — это условное распределение для прогноза. Неполный факт и изменённые после подтверждения месяцы считаются по авторасчёту.`;
+  const reconciliation = document.createElement("p");
+  reconciliation.className = "year-end-forecast-note";
+  reconciliation.textContent = `Расхождения до ${forecast.reserve.differenceTolerance} ₽ включительно игнорируются. Праздничная часть учитывается только в подтверждённом месяце с праздничными сменами, не больше рассчитанной праздничной доплаты. Разница выплат не доказывает долг именно за праздники или сверхурочные: на неё могут влиять другие премии и удержания.`;
+  const uncertain = forecast.reserve.unpricedHours > 0 || forecast.reserve.monthly.some(m => m.rateSource === "profile");
+  if (uncertain) reconciliation.textContent += " * Ставка из текущего профиля: исторического снимка нет. Оценка приближённая и может быть неполной.";
+  body.append(breakdown, ledger, note, reconciliation);
 
   const close = () => {
     overlay.remove();
     document.body.classList.remove("modal-open");
     document.removeEventListener("keydown", onKeydown);
+    previousFocus?.focus();
   };
   const onKeydown = (event) => {
     if (event.key === "Escape") close();
+    if (event.key === "Tab") {
+      const focusable = [closeButton, summary, ...(ledger.open ? [scroll] : [])];
+      const current = focusable.indexOf(document.activeElement);
+      if (event.shiftKey && current <= 0) { event.preventDefault(); focusable[focusable.length - 1].focus(); }
+      else if (!event.shiftKey && current === focusable.length - 1) { event.preventDefault(); closeButton.focus(); }
+    }
   };
   closeButton.addEventListener("click", close);
   overlay.addEventListener("click", (event) => {
@@ -1375,6 +1390,7 @@ function showYearEndForecastDialog(forecast, year) {
   document.addEventListener("keydown", onKeydown);
   dialog.append(header, body);
   overlay.append(dialog);
+  const previousFocus = document.activeElement;
   document.body.append(overlay);
   document.body.classList.add("modal-open");
   closeButton.focus();
@@ -2244,7 +2260,6 @@ async function refreshTimesheets() {
   timesheetsList.innerHTML = "";
 
   let yearBalanceSigned = 0;
-  let yearAdjustmentHours = 0;
   let yearNetIncome = 0;
   let yearTaxPaid = 0;
 
@@ -2252,14 +2267,13 @@ async function refreshTimesheets() {
     if (!r?.payload) continue;
 
     yearBalanceSigned += computeMonthOvertimeSigned(r.payload);
-    yearAdjustmentHours += computeCompensatoryLeaveHours(r.payload);
 
     const money = resolveMoneySummaryFromPayload(r.payload, currentProfile);
     yearNetIncome += Number(money.net) || 0;
     yearTaxPaid += Number(money.tax) || 0;
   }
 
-  const adjustedYearBalance = yearBalanceSigned - yearAdjustmentHours;
+  const adjustedYearBalance = yearBalanceSigned;
 
   const usedForLimit = Math.max(0, adjustedYearBalance);
   const overtimeLimit = getOvertimeLimitForYear(y);
@@ -2272,8 +2286,8 @@ async function refreshTimesheets() {
   applyProfileYearVisibility();
 
   if (overtimeAdjustmentEl) {
-    overtimeAdjustmentEl.textContent = `Коррекция отсутствиями (Б/ОД/ОЗ/У/УД): −${yearAdjustmentHours.toFixed(1)} ч`;
-    overtimeAdjustmentEl.classList.toggle("hidden", !(yearAdjustmentHours > 0.0001));
+    overtimeAdjustmentEl.textContent = "Отпуска и больничные уже учтены в личной норме. Повторного вычитания часов нет.";
+    overtimeAdjustmentEl.classList.remove("hidden");
   }
 
   updateOvertimeLimitUi(y, overtimeLimit);

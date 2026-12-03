@@ -1,5 +1,17 @@
 import { supabase } from "./supabaseClient.js";
 
+export async function ownerPagePerformance() {
+  const { data, error } = await supabase.rpc("owner_page_performance", { p_days: 7 });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function reportPagePerformance(batch) {
+  await requireUserId();
+  const { error } = await supabase.rpc("report_page_performance", batch);
+  if (error) throw error;
+}
+
 export async function listManagedDepartmentCandidates(departmentKey, query = '') {
   const { data, error } = await supabase.rpc('managed_list_department_candidates', { p_department_key: departmentKey, p_query: query });
   if (error) throw error;

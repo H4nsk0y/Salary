@@ -238,7 +238,7 @@
 
 <body class="owner-console owner-analytics-page min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/40 selection:text-white" data-desktop-workspace="owner-analytics">
   <div id="alvisaPageLoader" class="alvisa-page-loader" role="status" aria-live="polite" aria-label="Загрузка данных"></div>
-  <script src="./js/pageLoaderBoot.js?v=20261203-1"></script>
+  <script src="./js/pageLoaderBoot.js?v=20261203-3"></script>
   <div data-app-header data-active="owner-analytics" data-owner-nav="true"></div>
 
   <div class="owner-console-shell relative z-10 mx-auto max-w-7xl px-4 pt-safe pb-12 md:pb-16">
@@ -419,6 +419,18 @@
       </div>
     </section>
 
+    <section class="mt-5 border-t border-white/10 pt-5" aria-labelledby="performanceTitle">
+      <h2 id="performanceTitle" class="text-lg font-semibold text-slate-100">Скорость загрузки</h2>
+      <p id="performanceStatus" class="mt-2 text-sm text-slate-400">Замеров пока нет.</p>
+      <div class="mt-4 overflow-x-auto" tabindex="0" role="region" aria-label="Сводка скорости загрузки">
+        <table class="w-full text-left">
+          <thead><tr class="text-xs text-slate-400">
+            <th class="px-3 py-3">Страница</th><th class="px-3 py-3">Этап</th><th class="px-3 py-3">Устройство</th>
+            <th class="px-3 py-3">Результат</th><th class="px-3 py-3">Замеров</th><th class="px-3 py-3">Среднее</th><th class="px-3 py-3">Максимум</th><th class="px-3 py-3">Медленных</th>
+          </tr></thead><tbody id="performanceRows"></tbody>
+        </table>
+      </div>
+    </section>
     <section class="glass-card mt-5 rounded-3xl p-5 md:p-6" aria-labelledby="clientErrorsTitle">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -439,7 +451,7 @@
   </div>
 
   <div data-app-footer></div>
-<script type="module" src="./js/nav.js?v=20261203-1"></script>
-  <script type="module" src="./js/owner-analytics.js?v=20260909-1"></script>
+<script type="module" src="./js/nav.js?v=20261203-3"></script>
+  <script type="module" src="./js/owner-analytics.js?v=20261203-3"></script>
 </body>
 </html>

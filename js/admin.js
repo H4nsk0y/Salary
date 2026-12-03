@@ -24,6 +24,7 @@ import {
   setDepartmentMemberOrder,
 } from "./db.js";
 import { confirmDialog } from "./modal.js";
+import { beginPageTiming } from "./performanceTelemetry.js";
 import { readableClientError } from "./clientErrorInsights.js";
 import { POSITION_OPTIONS } from "./features/employeeProfileOptions.js";
 import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
@@ -3175,6 +3176,8 @@ function queueAdjacentMonthPrefetch(targetYear, targetMonth, calendarBranch) {
 }
 
 async function loadCurrentMonth(targetYear = year, targetMonth = month) {
+  const finishDataTiming = beginPageTiming("data");
+  let finishRenderTiming = () => {};
   setSaveStatus("Загружаю…", "busy");
 
   try {
@@ -3250,6 +3253,8 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
       sharedShortDay = productionCalendar.isShortDay.map(Boolean);
     }
     monthDataLoaded = true;
+    finishDataTiming();
+    finishRenderTiming = beginPageTiming("render");
     buildTable();
     if (departmentViewOnly) {
       document.querySelectorAll("#matrixBody input.input-hour, #matrixBodyOdyssey input.input-hour").forEach((input) => {
@@ -3276,9 +3281,12 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     focusRequestedEmployee();
     setError(null);
     cacheDepartmentTimesheet();
+    finishRenderTiming();
     queueAdjacentMonthPrefetch(targetYear, targetMonth, calendarBranch);
     return true;
   } catch (e) {
+    finishDataTiming("failed");
+    finishRenderTiming("failed");
     setSaveStatus("Ошибка загрузки", "err");
     const message = String(e?.message || "");
     setError(

@@ -690,14 +690,23 @@ html, body {
     .profile-year-end-button { border: 1px solid rgba(198,161,91,.34); background: rgba(198,161,91,.10); color: #ead3a5; }
     .profile-year-end-button:hover { border-color: rgba(198,161,91,.55); background: rgba(198,161,91,.17); }
     .year-end-forecast-overlay { position: fixed; inset: 0; z-index: 315; display: grid; place-items: center; padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); background: rgba(5,6,7,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-    .year-end-forecast-dialog { width: min(540px,100%); max-height: calc(100dvh - 36px); overflow: auto; border: 1px solid var(--profile-border-strong); border-radius: 9px; background: var(--profile-panel); box-shadow: 0 30px 100px rgba(0,0,0,.58); }
-    .year-end-forecast-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 22px; border-bottom: 1px solid var(--profile-border); }
+    .year-end-forecast-dialog { width: min(940px,100%); max-height: calc(100dvh - 36px); overflow: auto; border: 1px solid var(--profile-border-strong); border-radius: 8px; background: var(--profile-panel); box-shadow: 0 30px 100px rgba(0,0,0,.58); }
+    .year-end-forecast-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 22px; border-bottom: 1px solid var(--profile-border); background: var(--profile-panel); }
     .year-end-forecast-title { margin: 7px 0 0; font-family: Anticva,Georgia,serif; font-size: 1.65rem; font-weight: 400; line-height: 1.08; }
     .year-end-forecast-close { width: 34px; height: 34px; flex: 0 0 auto; border: 1px solid var(--profile-border); border-radius: 6px; background: transparent; color: var(--profile-muted); }
     .year-end-forecast-body { display: grid; gap: 0; padding: 8px 22px 22px; }
     .year-end-forecast-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 0; border-bottom: 1px solid var(--profile-border); color: var(--profile-muted); font-size: .76rem; }
     .year-end-forecast-row strong { color: var(--profile-porcelain); font-size: .92rem; text-align: right; }
-    .year-end-forecast-row:nth-child(3) strong { color: #e6ce9c; font-size: 1.08rem; }
+    .year-end-forecast-row > * { min-width: 0; overflow-wrap: anywhere; }
+    .year-end-forecast-row strong { max-width: 58%; }
+    .year-end-forecast-ledger { min-width: 0; margin-top: 18px; }
+    .year-end-forecast-ledger summary { padding: 10px 0; color: #dfc48d; font-size: .8rem; cursor: pointer; }
+    .year-end-forecast-scroll { overflow: auto; max-width: 100%; }
+    .year-end-forecast-scroll table { width: 100%; border-collapse: collapse; font-size: .72rem; }
+    .year-end-forecast-scroll :is(th,td) { min-width: 78px; padding: 10px 8px; border-bottom: 1px solid var(--profile-border); text-align: left; vertical-align: top; }
+    .year-end-forecast-scroll th { color: #c6c1b9; font-weight: 600; }
+    .year-end-forecast-scroll td { color: #aab3bb; }
+    .year-end-forecast-row.is-total strong { color: #e6ce9c; font-size: 1.08rem; }
     .year-end-forecast-breakdown { margin: 16px 0 0; color: #c5c9cc; font-size: .74rem; line-height: 1.55; }
     .year-end-forecast-note { margin: 12px 0 0; border-left: 3px solid rgba(198,161,91,.58); padding: 10px 12px; background: rgba(11,13,15,.48); color: var(--profile-muted); font-size: .7rem; line-height: 1.55; }
 
@@ -1163,6 +1172,7 @@ html, body {
       .position-modal-save { width: 100%; }
       .year-end-forecast-head { padding: 18px; }
       .year-end-forecast-body { padding: 6px 18px 18px; }
+      .year-end-forecast-row strong { max-width: 100%; text-align: left; overflow-wrap: normal; }
       .year-end-forecast-row { align-items: flex-start; flex-direction: column; gap: 6px; }
       .year-end-forecast-row strong { text-align: left; }
 

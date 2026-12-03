@@ -1365,3 +1365,5 @@
 .payment-explanation-dialog header button { flex-shrink: 0; width: 40px; height: 40px; border-radius: 6px; background: #ffffff0a; color: #f1eee8; font-size: 25px; cursor: pointer; }
 .payment-explanation-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; font-size: 14px; line-height: 1.7; }
 .payment-explanation-body p + p { margin-top: 16px; color: #dfc48d; }
+.no-paid-leave-payment { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 12px; line-height: 1.5; color: #b6b0a7; cursor: pointer; }
+.no-paid-leave-payment input { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 1px; accent-color: #c6a15b; }

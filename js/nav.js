@@ -1,4 +1,5 @@
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";
+import { beginPageTiming } from "./performanceTelemetry.js";
 import {
   buildProfileCompletionUrl,
   getMissingRequiredProfileFields,
@@ -1150,11 +1151,13 @@ function initCommonNav() {
     critical: true,
     persistedSessionOnly: true,
   });
+  const finishProfileTiming = beginPageTiming("profile");
   void enhanceNavForProfile(header)
-    .then(() => finishPageDataRequest(profileLoadToken))
+    .then(() => { finishProfileTiming(); finishPageDataRequest(profileLoadToken); })
     .catch((error) => {
       console.error("Не удалось загрузить профиль для навигации:", error);
       finishPageDataRequest(profileLoadToken, { failed: true });
+      finishProfileTiming("failed");
     });
 }
 
