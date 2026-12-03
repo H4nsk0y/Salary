@@ -1,4 +1,3 @@
-import { getSession } from "../auth.js";
 import { createHuntState, isValidHuntState, hashFestiveIdentity, HUNT_PAGES, GUEST_HUNT_PAGES, FESTIVE_GREETINGS, isFestiveHuntSeason } from "./festiveHuntModel.js";
 
 const ART_URL = new URL("../../images/festive-ded-moroz-144.webp", import.meta.url).href;
@@ -6,11 +5,13 @@ const LAUGH_URL = new URL("../../media/ho-ho-ho-23.mp3", import.meta.url).href;
 
 export async function mountFestiveHunt() {
   if (!isFestiveHuntSeason()) return () => {};
+  const page = location.pathname.split("/").pop() || "index.html";
+  if (!HUNT_PAGES.includes(page) && !GUEST_HUNT_PAGES.includes(page)) return () => {};
+  const { getSession } = await import("../auth.js");
   const session = await getSession().catch(() => null);
   if (!isFestiveHuntSeason()) return () => {};
   const identity = session?.user?.id || "guest";
   const pages = session ? HUNT_PAGES : GUEST_HUNT_PAGES;
-  const page = location.pathname.split("/").pop() || "index.html";
   const storageKey = `alvisa.festive2026.hunt.${hashFestiveIdentity(identity)}`;
   let state;
   try { state = JSON.parse(localStorage.getItem(storageKey)); } catch { /* A new hunt needs no account data. */ }

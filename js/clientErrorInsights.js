@@ -2,9 +2,47 @@ function normalizedMessage(row) {
   return String(row?.message || "").trim();
 }
 
+export function readableClientError(value) {
+  const message = String(value?.message || value || "");
+  if (/failed to fetch|networkerror|load failed|timeout|timed out|ERR_CONNECTION/i.test(message)) {
+    return "Не удалось получить ответ от сервера. Проверьте интернет и VPN. Несохранённые изменения остаются на экране; повторите действие после восстановления связи.";
+  }
+  if (/JWT expired|invalid.*JWT|refresh token.*(invalid|not found)|NO_SESSION/i.test(message)) {
+    return "Сеанс входа закончился. Скопируйте несохранённые правки и войдите в аккаунт заново.";
+  }
+  if (/permission denied|row-level security|ACCESS_DENIED|FORBIDDEN/i.test(message)) {
+    return "Сервер не разрешил это действие для вашей учётной записи. Возможно, права доступа изменились. Обратитесь к руководителю или владельцу сайта.";
+  }
+  if (/could not find the function|does not provide an export|ReferenceError|Cannot read properties|is not defined/i.test(message)) {
+    const insight = classifyClientError({ message });
+    return `${insight.title}. ${insight.explanation} Обновите страницу после сохранения своих правок; если ошибка повторится, сообщите владельцу сайта код ${insight.code}.`;
+  }
+  return message;
+}
+
 export function classifyClientError(row) {
   const message = normalizedMessage(row);
   const combined = `${message} ${row?.stack || ""}`;
+
+  if (/does not provide an export|failed to fetch dynamically imported module|importing a module script failed|expected a javascript.*module|module.*mime/i.test(combined)) {
+    return {
+      code: "JS-VERSION-001",
+      title: "Не совпали версии файлов страницы",
+      explanation: "Браузер получил несовместимые версии сценариев либо не смог скачать нужный модуль. Это возможно после обновления сайта или при обрыве связи; само по себе это не означает повреждение табеля.",
+      recommendation: "Скопируйте несохранённые правки и обновите страницу при стабильном соединении. Если база недоступна, откройте сохранённую копию только для чтения.",
+      confidence: "Тип сбоя определён",
+    };
+  }
+
+  if (/Edge Function returned a non-2xx|FunctionsHttpError/i.test(combined)) {
+    return {
+      code: "PUSH-SERVER-001",
+      title: "Сервер отклонил запрос уведомления",
+      explanation: "Запрос дошёл до сервера, но тот не смог его выполнить. Одна эта запись не позволяет отличить проблему подписки от настройки или ошибки функции.",
+      recommendation: "Проверьте статус ответа и журнал Edge Function. Отправка уведомления не должна отменять уже сохранённые данные.",
+      confidence: "Требуется ответ сервера",
+    };
+  }
 
   if (/could not find the function|schema cache.*function|PGRST202/i.test(combined)) {
     return {

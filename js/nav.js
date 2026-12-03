@@ -1,19 +1,16 @@
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";
-import { getSession } from "./auth.js";
-import { getMyProfile } from "./db.js";
 import {
   buildProfileCompletionUrl,
   getMissingRequiredProfileFields,
   normalizeInternalNextUrl,
 } from "./profileCompletion.js";
-import { installErrorLogger } from "./errorLogger.js";
 import { createSiteSearchWidget } from "./siteSearch.js";
 import "./pwa.js";
 import "./backgroundMusic.js";
 import "./scrollbar.js?v=20260913-2";
 import "./footer.js?v=20260802-2";
 
-installErrorLogger();
+void import("./errorLogger.js").then(({ installErrorLogger }) => installErrorLogger()).catch(() => {});
 
 const NAV_STYLE_ID = "alvisa-common-nav-style";
 
@@ -1097,6 +1094,7 @@ function renderHeader(mount) {
 }
 
 async function enhanceNavForProfile(header) {
+  const [{ getSession }, { getMyProfile }] = await Promise.all([import("./auth.js"), import("./db.js")]);
   if (!header) return;
 
   const session = await getSession();

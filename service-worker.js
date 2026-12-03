@@ -1,11 +1,16 @@
 const CACHE_PREFIX = "alvisa-pwa";
-const CACHE_VERSION = "v8";
+const CACHE_VERSION = "v9";
 const STATIC_CACHE = `${CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = new URL("./offline.html", self.registration.scope).href;
 const CORE_ASSETS = [
   OFFLINE_URL,
-  new URL("./js/offline.js?v=20260920-1", self.registration.scope).href,
+  new URL("./js/offline.js?v=20261203-1", self.registration.scope).href,
+  new URL("./js/features/offlineTimesheets.js", self.registration.scope).href,
+  new URL("./js/features/timesheetValues.js", self.registration.scope).href,
+  new URL("./js/features/employeeProfileOptions.js", self.registration.scope).href,
+  new URL("./js/features/festiveBootstrap.js", self.registration.scope).href,
+  new URL("./js/config.js", self.registration.scope).href,
   new URL("./manifest.webmanifest", self.registration.scope).href,
   new URL("./images/app-icon-192.png", self.registration.scope).href,
   new URL("./images/app-icon-512.png", self.registration.scope).href,
@@ -33,30 +38,67 @@ self.addEventListener("message", (event) => {
   }
 });
 
-async function networkFirst(request) {
-  try {
-    const response = await fetch(request);
+async function networkFirst(request, event) {
+  const download = fetch(request, { cache: "no-cache" }).then(async (response) => {
     if (response?.ok) {
       try {
         const cache = await caches.open(RUNTIME_CACHE);
         await cache.put(request, response.clone());
-      } catch {
-        // A full or unavailable cache must not discard a successful download.
-      }
+      } catch { /* A cache failure must not discard a successful response. */ }
     }
     return response;
+  });
+  event?.waitUntil(download.catch(() => {}));
+  let timer;
+  try {
+    return await Promise.race([download, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("ASSET_TIMEOUT")), 8000);
+    })]);
   } catch (error) {
     const cached = await caches.match(request);
     if (cached) return cached;
-    throw error;
+    // Without a cached asset, let the original request finish instead of breaking a slow first visit.
+    return download;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function handleNavigation(request) {
+async function handleNavigation(request, event) {
+  const key = new URL(request.url);
+  const cachedOnly = key.searchParams.has("cached-page");
+  key.search = "";
+  if (cachedOnly) {
+    const cached = await caches.match(key.href);
+    if (cached) {
+      const savedAt = cached.headers.get("X-Alvisa-Saved-At") || "";
+      const html = (await cached.text()).replace(/<html\b/i, `<html data-cached-at="${savedAt}"`);
+      return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    }
+  }
+  const download = fetch(request, { cache: "no-cache" }).then(async (response) => {
+    if (response.ok && response.headers.get("Content-Type")?.includes("text/html")) {
+      try {
+        const headers = new Headers(response.headers);
+        headers.set("X-Alvisa-Saved-At", new Date().toISOString());
+        const stored = new Response(await response.clone().blob(), { status: 200, headers });
+        await (await caches.open(RUNTIME_CACHE)).put(key.href, stored);
+      } catch { /* Optional cache must not discard a successful navigation. */ }
+    }
+    return response;
+  });
+  event.waitUntil(download.catch(() => {}));
+  let timer;
   try {
-    return await fetch(request);
+    const response = await Promise.race([download, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("PAGE_TIMEOUT")), 8000);
+    })]);
+    if (response.ok) return response;
+    return (await caches.match(OFFLINE_URL)) || response;
   } catch {
     return caches.match(OFFLINE_URL);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -110,7 +152,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(handleNavigation(request));
+    event.respondWith(handleNavigation(request, event));
     return;
   }
 
@@ -120,7 +162,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (["script", "style", "image", "font", "audio"].includes(request.destination)) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(request, event));
   }
 });
 

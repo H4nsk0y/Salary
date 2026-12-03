@@ -1,4 +1,3 @@
-import { sendPushNotifications, submitProjectIdea } from "./db.js";
 
 const STYLE_ID = "alvisa-idea-dialog-style";
 const TELEGRAM_URL = "https://t.me/Hanskoy";
@@ -70,6 +69,7 @@ function createDialog() {
     submit.disabled = true;
     message.textContent = "Отправляю…";
     try {
+      const { sendPushNotifications, submitProjectIdea } = await import("./db.js");
       await submitProjectIdea(value);
       await sendPushNotifications({ type: "project_idea_submitted" }).catch(() => {
         // The idea is already saved and remains visible to the owner even if push delivery fails.

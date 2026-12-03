@@ -146,11 +146,13 @@ test("editing during a save stays dirty and does not mutate the submitted payloa
   const gate = deferred();
   const data = { dayHours: [8] };
   let submitted;
+  let cached;
   const context = vm.createContext({
     clearTimeout() {}, timesheetSaveTimer: null, personalTimesheetReadOnly: false, isDraftMode: false,
     monthDataLoaded: true,
     year: 2026, month: 8, dirty: true, lastSavedJSON: "", setSaveStatus() {}, setError() {},
     syncActualStateFromInputs() {}, currentPayload: () => data,
+    cachePersonalTimesheet(payload) { cached = payload; },
     async saveTimesheet(y, m, payload) { submitted = payload; await gate.promise; },
   });
   vm.runInContext(await pageFunction("js/table.js", "saveTimesheetNow"), context);
@@ -159,6 +161,7 @@ test("editing during a save stays dirty and does not mutate the submitted payloa
   gate.resolve();
   assert.equal(await pending, true);
   assert.equal(submitted.dayHours[0], 8);
+  assert.equal(cached.dayHours[0], 8);
   assert.equal(context.dirty, true);
 });
 
@@ -197,6 +200,7 @@ test("a late department response cannot render or cache under another department
 test("a full PWA cache does not discard a successful network response", async () => {
   const response = { ok: true, clone: () => ({}) };
   const context = vm.createContext({
+    setTimeout, clearTimeout,
     RUNTIME_CACHE: "test", fetch: async () => response,
     caches: { open: async () => ({ put: async () => { throw new Error("QuotaExceededError"); } }) },
   });

@@ -164,7 +164,6 @@ export function initAdminScheduleTools({ getContext, loadPreviousMany, loadNextM
     const context = getContext(activeScope);
     activeTool = tool;
     cycleOptions?.classList.toggle('hidden', !combinedTool(tool));
-    if (combinedTool(tool) && cycleStart) cycleStart.value = formatEmploymentDateInput(`${context.year}-${String(context.month + 1).padStart(2, '0')}-01`);
     pending = null;
     operation++;
     returnFocus = trigger;
@@ -177,6 +176,7 @@ export function initAdminScheduleTools({ getContext, loadPreviousMany, loadNextM
       applyButton.disabled = true;
       return;
     }
+    if (combinedTool(tool) && cycleStart) cycleStart.value = formatEmploymentDateInput(`${context.year}-${String(context.month + 1).padStart(2, '0')}-01`);
     document.getElementById("scheduleToolsNote").textContent = tool === "bottling"
       ? "Выберите не меньше двух сотрудников. Будние день и ночь будут закрыты доступными людьми; праздники пропускаются. Заполненные дни и коды отсутствия не заменяются."
       : "Выберите операторов. При четырёх доступных работает выбранный цикл; при трёх — день/ночь/отсыпной, при двух — постоянные день и ночь. Коды отсутствия и заполненные дни не заменяются.";

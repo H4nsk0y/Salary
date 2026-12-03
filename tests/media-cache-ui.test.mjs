@@ -26,7 +26,7 @@ test("real service worker streams music, reuses it offline and serves byte range
     await page.locator("#testMusic").click();
     await page.waitForFunction(() => !window.__audio.paused && window.__audio.duration > 120);
     await page.waitForFunction(async () => {
-      const cache = await caches.open("alvisa-pwa-runtime-v8");
+      const cache = await caches.open((await caches.keys()).find(key => key.startsWith("alvisa-pwa-runtime-")));
       return Boolean(await cache.match(new URL("./media/festive-new-year-160k.mp3", location.href).href));
     });
     await page.evaluate(async () => {
@@ -34,10 +34,10 @@ test("real service worker streams music, reuses it offline and serves byte range
       image.src = "./images/festive-ded-moroz-144.webp";
       await image.decode();
     });
-    await page.waitForFunction(async () => Boolean(await (await caches.open("alvisa-pwa-runtime-v8")).match(new URL("./images/festive-ded-moroz-144.webp", location.href).href)));
+    await page.waitForFunction(async () => Boolean(await (await caches.open((await caches.keys()).find(key => key.startsWith("alvisa-pwa-runtime-")))).match(new URL("./images/festive-ded-moroz-144.webp", location.href).href)));
     const cached = await page.evaluate(async () => {
       const url = new URL("./media/festive-new-year-160k.mp3", location.href).href;
-      const response = await (await caches.open("alvisa-pwa-runtime-v8")).match(new Request(url));
+      const response = await (await caches.open((await caches.keys()).find(key => key.startsWith("alvisa-pwa-runtime-")))).match(new Request(url));
       return { controlled: navigator.serviceWorker.controller.scriptURL, status: response?.status, size: response ? (await response.arrayBuffer()).byteLength : 0 };
     });
     assert.equal(cached.status, 200, JSON.stringify(cached));

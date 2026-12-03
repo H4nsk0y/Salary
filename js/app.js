@@ -1,7 +1,4 @@
 import { computeSalary, parseNumber, TAX_RATE, NIGHT_EXTRA_RATE, BONUS_RATE, normalizeTaxRate } from "./calc.js";
-import { getSession, signOut } from "./auth.js";
-import { getMyProfile } from "./db.js";
-import { startPresenceHeartbeat } from "./presence.js";
 
 document.body.classList.add("is-loaded");
 
@@ -356,6 +353,7 @@ function reset() {
 }
 
 async function initAuthUI() {
+  const { getSession } = await import("./auth.js");
   const session = await getSession();
   if (!session) {
     loginLink?.classList.remove("hidden");
@@ -368,10 +366,11 @@ async function initAuthUI() {
   loginLink?.classList.add("hidden");
   logoutBtn?.classList.remove("hidden");
   calculatorSignupPrompt?.classList.add("hidden");
-  startPresenceHeartbeat("Калькулятор");
+  void import("./presence.js").then(({ startPresenceHeartbeat }) => startPresenceHeartbeat("Калькулятор")).catch(() => {});
 
   try {
-    const profile = await getMyProfile();
+    const { calculatorPrivacyReady } = await import("./features/calculatorPrivacy.js?v=20261203-2");
+    const profile = await calculatorPrivacyReady;
     profileRole = profile?.role ?? "user";
     profileOklad = profile?.oklad ?? null;
     profileTaxRate = normalizeTaxRate(profile?.tax_rate);
@@ -391,6 +390,7 @@ async function initAuthUI() {
 
 logoutBtn?.addEventListener("click", async () => {
   try {
+    const { signOut } = await import("./auth.js");
     await signOut();
   } finally {
     location.href = "login.html?next=calculator.html";
@@ -408,4 +408,5 @@ if (els.holidayToggle) {
   });
 }
 
-initAuthUI().finally(() => render());
+render();
+void initAuthUI().then(() => render()).catch(() => {});

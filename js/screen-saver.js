@@ -3,15 +3,6 @@ import {
   isBackgroundMusicEnabled,
   toggleBackgroundMusic,
 } from "./backgroundMusic.js";
-import { getSession } from "./auth.js";
-import {
-  getMyShiftChecklistState,
-  listDepartmentActiveChecklists,
-  listDepartmentShiftOverview,
-  listEnterpriseLiveMap,
-  listEnterpriseLiveWorkers,
-  listMyNotifications,
-} from "./db.js";
 import { checklistProgress } from "./shiftChecklist.js?v=20260913-2";
 import { buildEnterpriseStaffing } from "./enterpriseStaffing.js";
 import { isFestiveSeason, isLocalFestivePreview } from './features/festiveBootstrap.js';
@@ -335,6 +326,7 @@ function renderGuestBoard() {
 
 async function loadShiftBoard() {
   if (!shiftBoard) return;
+  const { getSession } = await import("./auth.js");
   const session = await getSession();
   if (!session) {
     renderGuestBoard();
@@ -342,6 +334,7 @@ async function loadShiftBoard() {
     return;
   }
 
+  const { listDepartmentShiftOverview, getMyShiftChecklistState, listDepartmentActiveChecklists, listMyNotifications } = await import("./db.js");
   const [rows, checklist, activeChecklists, notifications] = await Promise.all([
     listDepartmentShiftOverview({ startDate: localIsoDate(), days: 2 }),
     getMyShiftChecklistState(),
@@ -427,6 +420,7 @@ function ensureShiftBoard() {
 
 async function loadEnterpriseMap() {
   if (!enterpriseMap) return;
+  const { getSession } = await import("./auth.js");
   const session = await getSession();
   if (!session) {
     if (enterpriseMapTotal) enterpriseMapTotal.textContent = "Гостевой режим";
@@ -435,6 +429,7 @@ async function loadEnterpriseMap() {
     return;
   }
   try {
+    const { listEnterpriseLiveMap } = await import("./db.js");
     const rows = await listEnterpriseLiveMap();
     enterpriseMapRows = rows;
     enterpriseMap3d?.setStaffingState(buildEnterpriseStaffing(rows), enterpriseCoverageEnabled);
@@ -489,11 +484,13 @@ function renderBuildingWorkers(rows, message = "Сотрудников на см
 async function loadBuildingWorkers(buildingId, departmentKey = null, areaInfo = null) {
   renderBuildingWorkers([], "Проверяю текущую смену…");
   try {
+    const { getSession } = await import("./auth.js");
     const session = await getSession();
     if (!session) {
       renderBuildingWorkers([], "Войдите в ALVISA SALARY, чтобы увидеть сотрудников внутри корпуса.");
       return;
     }
+    const { listEnterpriseLiveWorkers } = await import("./db.js");
     const buildingRows = await listEnterpriseLiveWorkers(buildingId);
     const rows = departmentKey
       ? buildingRows.filter((row) => String(row?.department_key || "") === departmentKey)

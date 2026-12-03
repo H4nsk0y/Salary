@@ -1,5 +1,3 @@
-import { getMyManagedDepartment, getMyProfile } from "./db.js";
-import { getSession } from "./auth.js";
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
 
 const RESULT_KEY_PREFIX = "alvisa.timesheetTraining.result.v2";
@@ -1154,6 +1152,9 @@ function bindEvents() {
 async function initialize() {
   bindEvents();
   try {
+    const [{ getMyManagedDepartment, getMyProfile }, { getSession }] = await Promise.all([
+      import("./db.js"), import("./auth.js"),
+    ]);
     const [profile, session] = await Promise.all([getMyProfile(), getSession()]);
     currentUserId = session?.user?.id || null;
     const managedDepartment = profile?.role === "owner" ? { key: "owner" } : await getMyManagedDepartment();

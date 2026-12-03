@@ -24,6 +24,9 @@ import {
   setDepartmentMemberOrder,
 } from "./db.js";
 import { confirmDialog } from "./modal.js";
+import { readableClientError } from "./clientErrorInsights.js";
+import { POSITION_OPTIONS } from "./features/employeeProfileOptions.js";
+import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { createSerialTaskQueue } from "./asyncTasks.js";
@@ -46,7 +49,7 @@ import {
   isMatrixCellInBounds,
   sumMatrixSelectionHours,
 } from "./features/matrixSelection.js";
-import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./features/autosavePreference.js";
+import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./features/autosavePreference.js?v=20261203-1";
 import { scheduleAdjacentMonthPrefetch } from "./features/monthPrefetch.js";
 import { initAdminTimesheetSnapshots } from "./features/adminTimesheetSnapshots.js?v=20261125-1";
 import { planSnapshotRestore } from "./features/timesheetSnapshots.js";
@@ -195,6 +198,7 @@ let auditLogSearchTimer = null;
 let auditLogRequest = 0;
 
 function setError(msg) {
+  msg = readableClientError(msg);
   if (!msg) {
     errorBox.classList.add("hidden");
     errorBox.textContent = "";
@@ -949,6 +953,13 @@ function makeLabelCell(state) {
 
   td.append(avatar, titleRow);
   if (patronymic.textContent) td.append(patronymic);
+  if (state.position) {
+    const position = document.createElement("span");
+    position.className = "label-patronymic label-position";
+    position.textContent = POSITION_OPTIONS.find(([value]) => value === state.position)?.[1] || state.position;
+    position.title = position.textContent;
+    td.append(position);
+  }
   td.append(overtimeBadge);
   return td;
 }
@@ -2780,7 +2791,10 @@ async function saveAllNow({ notify = false } = {}) {
     if (sharedMarksRevision && sharedMarksRevision <= saveRevision) sharedMarksRevision = 0;
 
     dirty = dirtyUserRevisions.size > 0 || sharedMarksRevision > 0;
-    if (!dirty) lastSavedSignature = currentSignature();
+    if (!dirty) {
+      lastSavedSignature = currentSignature();
+      cacheDepartmentTimesheet();
+    }
 
     if (notify) {
       try {
@@ -3261,6 +3275,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     initCurrentDaySelection();
     focusRequestedEmployee();
     setError(null);
+    cacheDepartmentTimesheet();
     queueAdjacentMonthPrefetch(targetYear, targetMonth, calendarBranch);
     return true;
   } catch (e) {
@@ -3273,6 +3288,11 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     );
     return false;
   }
+}
+
+function cacheDepartmentTimesheet() {
+  saveOfflineTimesheet({ userId: currentUserId, page: "admin", departmentKey: managedDepartment?.key,
+    title: managedDepartment?.name || "Табель отдела", year, month, rows: teamStates });
 }
 
 function focusRequestedEmployee() {

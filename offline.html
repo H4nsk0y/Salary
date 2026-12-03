@@ -18,11 +18,21 @@
       min-height: 100vh;
       margin: 0;
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
       padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
       background: #0b0d0f;
     }
-    main { width: min(100%, 440px); }
+    main { width: min(100%, 440px); min-width: 0; }
+    main.has-timesheet { width: min(100%, 1600px); }
+    [hidden] { display: none !important; }
+    a { color: #dfc48d; }
+    .offline-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+    .offline-scroll { overflow: auto; margin-top: 24px; border: 1px solid #34383c; border-radius: 6px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { min-width: 46px; padding: 10px 8px; border: 1px solid #34383c; text-align: center; }
+    th:first-child { min-width: 200px; text-align: left; background: #15191d; }
+    small { display: block; margin-top: 5px; color: #b6a780; font-weight: 400; }
     .mark {
       width: 48px;
       height: 3px;
@@ -64,7 +74,9 @@
     <h1>Нет соединения</h1>
     <p>Не удалось связаться с ALVISA SALARY. Проверьте интернет и VPN, затем попробуйте снова.</p>
     <button id="offlineRetryBtn" type="button">Повторить</button>
+    <div id="offlineActions" class="offline-actions"></div>
+    <section id="offlineTimesheet" hidden></section>
   </main>
-  <script type="module" src="./js/offline.js?v=20260920-1"></script>
+  <script type="module" src="./js/offline.js?v=20261203-1"></script>
 </body>
 </html>

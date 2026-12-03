@@ -18,6 +18,10 @@ function canUseDom() {
   return typeof document !== "undefined" && Boolean(document.documentElement);
 }
 
+function isLocalPage() {
+  return document.documentElement.dataset.pageLoading === "local" || /\/$|\/index\.html$/.test(location.pathname);
+}
+
 function hasPersistedSupabaseSession() {
   try {
     return Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
@@ -110,6 +114,8 @@ function scheduleSlowMessage() {
     if (pendingRequests > 0) {
       setStatus("Связь с базой занимает больше времени. Проверьте VPN.");
       document.getElementById(LOADER_ID)?.classList.add("is-slow");
+      void import("./features/offlineTimesheets.js").then(({ offerOfflineTimesheet }) =>
+        offerOfflineTimesheet(document.getElementById(LOADER_ID))).catch(() => {});
     }
   }, SLOW_REQUEST_MS);
 }
@@ -150,7 +156,7 @@ export function beginPageDataRequest({
   critical = false,
   persistedSessionOnly = false,
 } = {}) {
-  if (loaderFinished || !canUseDom()) return null;
+  if (loaderFinished || !canUseDom() || isLocalPage()) return null;
   if (persistedSessionOnly && !hasPersistedSupabaseSession()) return null;
   clearTimeout(settleTimer);
   pendingRequests += 1;
@@ -181,7 +187,8 @@ function sealLoaderAfterInitialBoot() {
 }
 
 if (typeof window !== "undefined") {
-  if (hasPersistedSupabaseSession()) ensureLoader();
+  if (isLocalPage()) loaderFinished = true;
+  if (!isLocalPage() && hasPersistedSupabaseSession()) ensureLoader();
   if (document.readyState === "complete") sealLoaderAfterInitialBoot();
   else window.addEventListener("load", sealLoaderAfterInitialBoot, { once: true });
 }

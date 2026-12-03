@@ -57,3 +57,15 @@ test("application pages prime the loader before their visible content", async ()
     assert.match(bodyContent, /^\s*<div id="alvisaPageLoader"/, `${page} must start with the loader`);
   }
 });
+
+test("only public autonomous pages opt out of waiting for database data", async () => {
+  for (const page of ["index", "help", "support", "updates", "budget-help", "calculator", "timesheet-training", "screen-saver"]) {
+    assert.match(await read(`${page}.html`), /<html[^>]+data-page-loading="local"/, page);
+  }
+  for (const page of ["table", "admin", "profile", "settings", "budget", "owner", "owner-users", "schedule", "checklist", "schedule-lab"]) {
+    assert.doesNotMatch(await read(`${page}.html`), /data-page-loading="local"/, page);
+  }
+  for (const module of ["js/pageLoader.js", "js/pageLoaderBoot.js"]) {
+    assert.match(await read(module), /dataset\.pageLoading === "local"/);
+  }
+});

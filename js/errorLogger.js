@@ -26,7 +26,7 @@ function cleanText(value, maxLength = 700) {
 }
 
 function normalizeError(reason) {
-  if (reason instanceof Error) {
+  if (reason instanceof Error || (reason && typeof reason === "object" && reason.message)) {
     return {
       name: cleanText(reason.name, 80),
       message: cleanText(reason.message),
@@ -35,6 +35,15 @@ function normalizeError(reason) {
   }
 
   return { name: "Error", message: cleanText(reason), stack: "" };
+}
+
+function cleanSource(value) {
+  if (!value) return "";
+  if (/^[a-z][\w-]*:[\w:-]+$/i.test(value)) return cleanText(value, 240);
+  try {
+    const url = new URL(String(value || ""), location.href);
+    return url.origin === location.origin ? url.pathname.slice(0, 240) : "[external]";
+  } catch { return ""; }
 }
 
 function shouldIgnore(error) {
@@ -65,7 +74,7 @@ async function report(kind, reason, context = {}) {
       p_stack: error.stack || null,
       p_page: location.pathname.slice(0, 300),
       p_context: {
-        source: cleanText(context.source, 240),
+        source: cleanSource(context.source),
         line: Number(context.line) || null,
         column: Number(context.column) || null,
         userAgent: cleanText(navigator.userAgent, 300),
@@ -83,6 +92,12 @@ export function reportHandledClientError(kind, reason, context = {}) {
 }
 
 export function installErrorLogger() {
+  if (window.__alvisaErrorLoggerReady) return;
+  window.__alvisaErrorLoggerReady = true;
+  for (const entry of window.__alvisaEarlyErrors || []) {
+    void report(entry.kind, Object.assign(new Error(entry.message), { stack: entry.stack }), entry);
+  }
+  window.__alvisaEarlyErrors = [];
   const rememberAction = (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;

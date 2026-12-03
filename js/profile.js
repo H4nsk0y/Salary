@@ -2,6 +2,7 @@
 // FILE: /profile.js
 // =========================
 import { requireSession, signOut } from "./auth.js";
+import { readableClientError } from "./clientErrorInsights.js";
 import {
   getMyProfile,
   updateMyProfile,
@@ -522,6 +523,7 @@ function setStatus(text, tone = "neutral") {
 }
 
 function setError(msg) {
+  msg = readableClientError(msg);
   if (!errorBox) return;
   if (!msg) {
     errorBox.classList.add("hidden");

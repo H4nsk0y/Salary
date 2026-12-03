@@ -1691,6 +1691,7 @@ td.shift-comment-cell.has-shift-comment::after {
       }
 
       .department-view-only .label-patronymic { padding-left: 0; }
+      .label-patronymic.label-position { margin-top: 5px; color: #b6a780; }
       .admin-matrix .label-overtime-badge:not(.is-hidden) { display: inline-block; margin: 3px 0 0 25px; }
       .department-view-only .admin-matrix .label-overtime-badge:not(.is-hidden) { margin-left: 0; }
 

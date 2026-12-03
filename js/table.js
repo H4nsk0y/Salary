@@ -1,11 +1,13 @@
 
-import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate } from "./calc.js";
+import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate } from "./calc.js?v=20261203-1";
 import { requireSession } from "./auth.js";
+import { readableClientError } from "./clientErrorInsights.js";
+import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
 import { resolvePaymentDate as resolveCalendarPaymentDate } from "./features/paymentCalendar.js";
 import { findMyShiftReplacementCandidates, getMyProfile, getMyDepartmentMembershipKey, getMyManagedDepartment, listMyTimesheetsBefore, loadTimesheet, reportMyShiftUnavailable, saveMyTimesheetActual, saveTimesheet, sendPushNotifications } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { setUiStatus } from "./uiStatus.js";
-import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./features/autosavePreference.js";
+import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./features/autosavePreference.js?v=20261203-1";
 import { scheduleAdjacentMonthPrefetch } from "./features/monthPrefetch.js";
 import { createSerialTaskQueue } from "./asyncTasks.js";
 import {
@@ -31,7 +33,7 @@ import {
   calculateVacationPayFromHistory,
   countPaidVacationDays,
   VACATION_PAY_MONTHS_REQUIRED,
-} from "./vacationPay.js";
+} from "./vacationPay.js?v=20261203-1";
 import { downloadShiftCalendar } from "./calendarExport.js";
 import { getNightSequenceDisplay, isWorkDepartureDay } from "./timesheetView.js?v=20260823-2";
 import {
@@ -487,6 +489,7 @@ function applyNormContextFromPayload(payload) {
 }
 
 function setError(msg) {
+  msg = readableClientError(msg);
   const box = document.getElementById("errorBox");
   if (!box) return;
   if (!msg) {
@@ -2825,6 +2828,7 @@ async function saveTimesheetNow() {
     const json = JSON.stringify(payload);
 
     await saveTimesheet(year, month, JSON.parse(json));
+    cachePersonalTimesheet(JSON.parse(json));
 
     lastSavedJSON = json;
     dirty = JSON.stringify(currentPayload()) !== json;
@@ -3758,12 +3762,19 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
       if (backLink) backLink.href = `table.html?year=${year}&month=${month}`;
     }
     queueAdjacentMonthPrefetch(targetYear, targetMonth);
+    if (!isDraftMode) cachePersonalTimesheet(currentPayload());
     return true;
   } catch (e) {
     setSaveStatus("Ошибка загрузки", "err");
     setError(e?.message || "Не удалось загрузить табель.");
     return false;
   }
+}
+
+function cachePersonalTimesheet(payload) {
+  if (isDraftMode) return;
+  saveOfflineTimesheet({ userId: moneyProfile?.user_id, page: "table", title: "Личный табель", year, month,
+    rows: [{ name: moneyProfile?.display_name || "Мой график", ...payload, position: profilePosition }] });
 }
 
 function isMobileNow() {

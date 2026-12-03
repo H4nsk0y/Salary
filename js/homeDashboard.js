@@ -1,4 +1,3 @@
-import { getSession } from "./auth.js";
 import { getYearReviewAvailability } from "./yearReviewAvailability.js";
 
 function initializeRevealAnimations() {
@@ -26,6 +25,7 @@ function initializeRevealAnimations() {
 async function showYearReview() {
   const link = document.getElementById("yearReviewLink");
   if (!link) return;
+  const { getSession } = await import("./auth.js");
   const session = await getSession();
   if (!session) return;
   const availability = getYearReviewAvailability(new Date());

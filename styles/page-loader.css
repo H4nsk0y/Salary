@@ -120,6 +120,13 @@
   background: rgba(198, 161, 91, 0.18);
 }
 
+a.alvisa-page-loader-retry {
+  margin-top: 10px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
 @keyframes alvisa-loader-breathe {
   0%, 100% { transform: scale(0.92); opacity: 0.72; }
   50% { transform: scale(1.06); opacity: 1; }

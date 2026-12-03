@@ -1,5 +1,3 @@
-import { getMyProfile } from "./db.js";
-import { getSession } from "./auth.js";
 import { confirmDialog } from "./modal.js";
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
 
@@ -389,6 +387,7 @@ function rememberTrainingProgress() {
 
 async function resolveTrainingUser() {
   try {
+    const { getSession } = await import("./auth.js");
     const session = await getSession();
     currentUserId = session?.user?.id || null;
     rememberTrainingProgress();
@@ -1196,6 +1195,7 @@ async function resetAllProgress() {
 
 async function personalizeModeFromProfile() {
   try {
+    const { getMyProfile } = await import("./db.js");
     const profile = await getMyProfile();
     if (modeTouched || userStartedExercise) return;
 

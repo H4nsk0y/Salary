@@ -1,8 +1,6 @@
 // =========================
 // FILE: /moneyPrivacy.js
 // =========================
-import { verifyCurrentPassword } from "./auth.js";
-import { updateMyMoneyPin } from "./db.js";
 
 export const EYE_ICON = `
   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -629,6 +627,7 @@ async function runForgotPinResetFlow(profile) {
 
     if (password == null) return false;
 
+    const { verifyCurrentPassword } = await import("./auth.js");
     const passwordOk = await verifyCurrentPassword(password);
     if (!passwordOk) {
       passwordError = "Неверный пароль аккаунта. Попробуйте ещё раз.";
@@ -649,6 +648,7 @@ async function runForgotPinResetFlow(profile) {
 
   const secret = await createMoneyPinSecret(pin);
 
+  const { updateMyMoneyPin } = await import("./db.js");
   await updateMyMoneyPin({
     hideMoney: true,
     moneyPinHash: secret.money_pin_hash,
