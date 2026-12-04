@@ -111,8 +111,9 @@ function updateRequestProgress() {
 }
 
 function scheduleSlowMessage() {
-  clearTimeout(slowTimer);
+  if (slowTimer) return;
   slowTimer = setTimeout(() => {
+    slowTimer = null;
     if (pendingRequests > 0) {
       setStatus("Связь с базой занимает больше времени. Проверьте VPN.");
       document.getElementById(LOADER_ID)?.classList.add("is-slow");
@@ -130,6 +131,7 @@ function finishLoader() {
   settleTimer = setTimeout(() => {
     if (pendingRequests > 0 || loaderFinished) return;
     clearTimeout(slowTimer);
+    slowTimer = null;
     const loader = document.getElementById(LOADER_ID);
     if (!loader) return;
     if (criticalLoadFailed || initialLoadFailed) {
@@ -137,6 +139,8 @@ function finishLoader() {
       clearBootSafetyTimer();
       setStatus("Не удалось загрузить данные страницы. Проверьте VPN и повторите попытку.");
       loader.classList.add("is-slow");
+      void import("./features/offlineTimesheets.js").then(({ offerOfflineTimesheet }) =>
+        offerOfflineTimesheet(loader)).catch(() => {});
       return;
     }
     setStatus("Готово");

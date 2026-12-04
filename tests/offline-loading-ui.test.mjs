@@ -8,12 +8,16 @@ test("homepage, cached shifts and early error explanations work without Supabase
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
   const base = process.env.BUDGET_BASE_URL;
+  const dbSource = await readFile(new URL("../js/db.js", import.meta.url), "utf8");
+  const authSource = await readFile(new URL("../js/auth.js", import.meta.url), "utf8");
+  const blockedExports = new Set([...[dbSource, authSource].join("\n").matchAll(/export\s+(?:async\s+)?function\s+(\w+)/g)].map(match => match[1]));
+  const blockedModule = `await new Promise(()=>{}); ${[...blockedExports].map(name => `export function ${name}(){}`).join("\n")}`;
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block" });
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.origin !== new URL(base).origin) return route.abort();
     if (["/js/auth.js", "/js/db.js"].includes(url.pathname)) {
-      return route.fulfill({ contentType: "text/javascript", body: "await new Promise(()=>{}); export function getSession(){} export function getMyProfile(){}" });
+      return route.fulfill({ contentType: "text/javascript", body: blockedModule });
     }
     return route.continue();
   });
@@ -110,6 +114,59 @@ test("homepage, cached shifts and early error explanations work without Supabase
       await link.click();
       await page.locator("#offlineTimesheet table").waitFor();
       await page.clock.resume();
+    });
+    await t.test("a fast failed request offers the saved copy without waiting for the slow timer", async () => {
+      await page.goto(base + "/admin.html");
+      await page.evaluate(() => {
+        document.querySelector("#alvisaPageLoader")?.remove();
+        const loader = document.createElement("div");
+        loader.id = "alvisaPageLoader";
+        loader.className = "alvisa-page-loader";
+        document.body.prepend(loader);
+      });
+      await page.clock.install();
+      await page.evaluate(async () => {
+        const { beginPageDataRequest, finishPageDataRequest } = await import("/js/pageLoader.js?fast-failure");
+        const request = beginPageDataRequest({ critical: true });
+        finishPageDataRequest(request, { failed: true });
+      });
+      await page.clock.fastForward(121);
+      const link = page.locator("[data-offline-timesheet]");
+      await link.waitFor({ state: "visible" });
+      assert.match(await link.textContent(), /только чтение/);
+      await page.clock.resume();
+    });
+    await t.test("another pending request does not postpone the eight-second offline offer", async () => {
+      await page.goto(base + "/admin.html");
+      await page.clock.install();
+      await page.evaluate(async () => {
+        const loader = await import("/js/pageLoader.js?sequential-starts");
+        window.startAnotherRequest = () => loader.beginPageDataRequest({ critical: true });
+        window.startAnotherRequest();
+      });
+      await page.clock.fastForward(7000);
+      await page.evaluate(() => window.startAnotherRequest());
+      await page.clock.fastForward(1001);
+      await page.locator("[data-offline-timesheet]").waitFor({ state: "visible" });
+      await page.clock.resume();
+    });
+    await t.test("early boot alone offers a copy when the application modules cannot start", async () => {
+      await page.goto(base + "/admin.html");
+      await page.clock.install();
+      await page.addScriptTag({ url: base + "/js/pageLoaderBoot.js?v=20261204-1" });
+      await page.clock.fastForward(8001);
+      await page.locator("[data-offline-timesheet]").waitFor({ state: "visible" });
+      await page.clock.resume();
+    });
+    await t.test("a missing month copy is explained instead of silently omitting the button", async () => {
+      await page.goto(base + "/admin.html?year=2026&month=10");
+      await page.evaluate(async () => {
+        document.querySelector("#alvisaPageLoader").innerHTML = '<div class="alvisa-page-loader-inner"></div>';
+        const { offerOfflineTimesheet } = await import("/js/features/offlineTimesheets.js");
+        offerOfflineTimesheet(document.querySelector("#alvisaPageLoader"));
+      });
+      assert.equal(await page.locator("[data-offline-timesheet]").count(), 0);
+      assert.match(await page.locator("[data-offline-unavailable]").textContent(), /Сохранённой копии этого табеля нет/);
     });
     assert.deepEqual(errors, []);
   } finally { await context.close(); await browser.close(); }

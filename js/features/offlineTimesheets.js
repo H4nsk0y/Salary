@@ -42,13 +42,24 @@ export function offerOfflineTimesheet(loader) {
   if (!loader || loader.querySelector("[data-offline-timesheet]")) return;
   const page = location.pathname.endsWith("/admin.html") ? "admin"
     : location.pathname.endsWith("/table.html") ? "table" : null;
+  if (!page) return;
   const query = new URLSearchParams(location.search);
   const snapshot = loadOfflineTimesheet(page, {
     departmentKey: query.get("department") || "",
     year: query.has("year") ? query.get("year") : undefined,
     month: query.has("month") ? query.get("month") : undefined,
   });
-  if (!snapshot) return;
+  if (!snapshot) {
+    if (!loader.querySelector("[data-offline-unavailable]")) {
+      const note = document.createElement("p");
+      note.dataset.offlineUnavailable = "true";
+      note.style.cssText = "max-width:380px;margin:12px auto 0;font-size:13px;line-height:1.5;color:#b7b3af";
+      note.textContent = "Сохранённой копии этого табеля нет. Она появится после его успешной загрузки при доступном соединении.";
+      loader.querySelector(".alvisa-page-loader-inner")?.append(note);
+    }
+    return;
+  }
+  loader.querySelector("[data-offline-unavailable]")?.remove();
   const link = document.createElement("a");
   link.dataset.offlineTimesheet = "true";
   link.className = "alvisa-page-loader-retry";

@@ -35,5 +35,6 @@ test("profile and navigation share the same db module instance", async () => {
 
   assert.match(profile, /from "\.\/db\.js"/);
   assert.doesNotMatch(profile, /from "\.\/db\.js\?v=/);
-  assert.match(nav, /from "\.\/db\.js"/);
+  assert.match(nav, /import\("\.\/db\.js"\)/);
+  assert.doesNotMatch(nav, /import\("\.\/db\.js\?v=/);
 });

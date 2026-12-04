@@ -201,11 +201,41 @@ test("a full PWA cache does not discard a successful network response", async ()
   const response = { ok: true, clone: () => ({}) };
   const context = vm.createContext({
     setTimeout, clearTimeout,
+    self: { navigator: { onLine: true } },
     RUNTIME_CACHE: "test", fetch: async () => response,
     caches: { open: async () => ({ put: async () => { throw new Error("QuotaExceededError"); } }) },
   });
   vm.runInContext(await pageFunction("service-worker.js", "networkFirst"), context);
   assert.equal(await context.networkFirst("app.js"), response);
+});
+
+test("account changes clear private read caches while token refresh preserves same-user reads", async () => {
+  const cacheNames = ["departmentByKeyPromises", "timesheetPayloadPromises", "myTimesheetsBeforePromises",
+    "managedTimesheetPromises", "managedTimesheetsBeforePromises", "egaisTimesheetViewPromises"];
+  const globals = { readCacheUserId: "alice", currentUserIdPromise: "alice", myAppContextPromise: "private", allDepartmentsPromise: "list" };
+  for (const name of cacheNames) globals[name] = new Map([["private", "alice"]]);
+  const context = vm.createContext(globals);
+  vm.runInContext(await pageFunction("js/db.js", "resetSessionReadCaches"), context);
+  context.resetSessionReadCaches("alice");
+  assert.equal(context.myAppContextPromise, "private");
+  context.resetSessionReadCaches("bob");
+  assert.equal(context.currentUserIdPromise, null);
+  assert.equal(context.myAppContextPromise, null);
+  for (const name of cacheNames) assert.equal(globals[name].size, 0);
+  context.resetSessionReadCaches(null);
+  assert.equal(context.readCacheUserId, null);
+});
+
+test("saved pages load cached dependencies immediately even when the network appears online", async () => {
+  const response = { cached: true };
+  const context = vm.createContext({
+    URL, setTimeout, clearTimeout,
+    self: { navigator: { onLine: true }, clients: { get: async () => ({ url: "https://example.test/offline.html?timesheet=admin" }) } },
+    caches: { match: async () => response },
+    fetch() { throw new Error("saved copy must not wait for the network"); },
+  });
+  vm.runInContext(await pageFunction("service-worker.js", "networkFirst"), context);
+  assert.equal(await context.networkFirst("app.js", { clientId: "tab" }), response);
 });
 
 test("personal month norm is recomputed from dates and saved day marks", async () => {

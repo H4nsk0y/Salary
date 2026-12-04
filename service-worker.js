@@ -39,6 +39,13 @@ self.addEventListener("message", (event) => {
 });
 
 async function networkFirst(request, event) {
+  // An explicitly opened saved copy must not wait on every cached JS dependency.
+  const client = event?.clientId ? await self.clients.get(event.clientId) : null;
+  const clientUrl = client ? new URL(client.url) : null;
+  if (!self.navigator.onLine || clientUrl?.searchParams.has("cached-page") || clientUrl?.pathname.endsWith("/offline.html")) {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+  }
   const download = fetch(request, { cache: "no-cache" }).then(async (response) => {
     if (response?.ok) {
       try {

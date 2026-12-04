@@ -61,7 +61,7 @@
         offerOfflineTimesheet(loader)).catch(() => {});
       const status = loader.querySelector("[data-loader-status]");
       if (status) status.textContent = "Не удалось запустить страницу. Проверьте VPN и обновите её.";
-    }, 20000);
+    }, 8000);
   } catch {
     // Private browsing may deny localStorage access; the regular loader can still activate later.
   }

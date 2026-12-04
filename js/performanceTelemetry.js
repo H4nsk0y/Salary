@@ -35,6 +35,10 @@ export function finishPageTiming(outcome = "ok") {
   scheduled = true;
   // One small batch per visit, after initial rendering. No URLs, inputs, identity or money.
   setTimeout(async () => {
+    if (navigator.onLine === false) return;
+    try {
+      if (!Object.keys(localStorage).some(key => /^sb-.+-auth-token$/.test(key))) return;
+    } catch { return; }
     const batch = performanceBatch(location.pathname, matchMedia("(pointer: coarse)").matches || innerWidth < 768);
     if (!batch?.p_samples.length) return;
     sent = true;

@@ -180,6 +180,23 @@ const managedTimesheetsBeforePromises = new Map();
 const egaisTimesheetViewPromises = new Map();
 const READ_CACHE_TTL_MS = 60_000;
 
+let readCacheUserId;
+function resetSessionReadCaches(userId) {
+  if (readCacheUserId === userId) return;
+  readCacheUserId = userId;
+  currentUserIdPromise = null;
+  myAppContextPromise = null;
+  allDepartmentsPromise = null;
+  for (const cache of [departmentByKeyPromises, timesheetPayloadPromises,
+    myTimesheetsBeforePromises, managedTimesheetPromises,
+    managedTimesheetsBeforePromises, egaisTimesheetViewPromises]) cache.clear();
+}
+
+// Keep token refreshes cheap, but never reuse another account's profile or read results.
+supabase.auth.onAuthStateChange((_event, session) => {
+  resetSessionReadCaches(session?.user?.id ?? null);
+});
+
 function memoizeRead(cache, key, loader) {
   if (cache.has(key)) return cache.get(key);
 
