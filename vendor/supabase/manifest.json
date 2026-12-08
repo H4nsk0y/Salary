@@ -1,0 +1,55 @@
+{
+  "name": "@supabase/supabase-js",
+  "version": "2.120.0",
+  "file": "supabase-js-2.120.0.min.js",
+  "esbuildVersion": "0.28.2",
+  "sha256": "1a336772ee2294132815c18ffe61af583edd0b865c66d679fbf6ef59b137aa1b",
+  "bytes": 227625,
+  "packages": [
+    {
+      "name": "@supabase/auth-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/functions-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/phoenix",
+      "version": "0.4.5",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/postgrest-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/realtime-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/storage-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@supabase/supabase-js",
+      "version": "2.120.0",
+      "license": "MIT"
+    },
+    {
+      "name": "iceberg-js",
+      "version": "0.8.1",
+      "license": "MIT"
+    },
+    {
+      "name": "tslib",
+      "version": "2.8.1",
+      "license": "0BSD"
+    }
+  ]
+}

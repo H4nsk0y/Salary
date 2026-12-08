@@ -20,6 +20,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: Verify generated CSS is committed
-        run: git diff --exit-code -- styles/tailwind.css
+      - name: Verify generated assets are committed
+        run: git diff --exit-code -- styles/tailwind.css vendor/supabase
 

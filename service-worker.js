@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   new URL("./js/features/employeeProfileOptions.js", self.registration.scope).href,
   new URL("./js/features/festiveBootstrap.js", self.registration.scope).href,
   new URL("./js/config.js", self.registration.scope).href,
+  new URL("./vendor/supabase/supabase-js-2.120.0.min.js", self.registration.scope).href,
   new URL("./manifest.webmanifest", self.registration.scope).href,
   new URL("./images/app-icon-192.png", self.registration.scope).href,
   new URL("./images/app-icon-512.png", self.registration.scope).href,
@@ -122,7 +123,7 @@ async function cachedMedia(request, event) {
   const headers = new Headers(request.headers);
   headers.delete("range");
   const fullRequest = new Request(request, { headers });
-  const cached = await cache.match(fullRequest);
+  const cached = (await cache.match(fullRequest)) || (await caches.match(fullRequest));
   if (cached) {
     const range = request.headers.get("range");
     if (!range) return cached;
@@ -163,7 +164,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isVersionedMedia(request, url)) {
+  if (isVersionedMedia(request, url) || url.pathname.endsWith("/vendor/supabase/supabase-js-2.120.0.min.js")) {
     event.respondWith(cachedMedia(request, event).catch(() => fetch(request)));
     return;
   }
