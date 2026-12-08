@@ -1,4 +1,5 @@
 import { installDoubleRightClickFullscreen } from "./features/fullscreenShortcuts.js";
+import { createMotivationScreen } from "./features/shiftMotivationScreen.js";
 import {
   isBackgroundMusicEnabled,
   toggleBackgroundMusic,
@@ -14,6 +15,7 @@ const musicButton = document.getElementById("musicToggleBtn");
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 const returnToPage = document.getElementById("returnToPage");
 const pageParams = new URLSearchParams(location.search);
+const motivationScreen = createMotivationScreen(document.getElementById('motivationScreen'));
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const shiftBoard = document.getElementById("shiftBoard");
 const shiftClock = document.getElementById("shiftClock");
@@ -48,6 +50,7 @@ let mode = modeButtons.some((button) => button.dataset.mode === pageParams.get("
   ? pageParams.get("mode") : "ribbons";
 let time = 0;
 let lastFrame = 0;
+let animationFrame = null;
 let wakeLock = null;
 let building = { x: 0, y: 0, vx: 125, vy: 93 };
 const buildingImage = new Image();
@@ -669,6 +672,7 @@ function ensureEnterpriseMap() {
 }
 
 function frame(timestamp) {
+  if (mode === 'motivation') { animationFrame = null; return; }
   const delta = Math.min((timestamp - (lastFrame || timestamp)) / 1000, .05);
   lastFrame = timestamp;
   time += delta * (reduceMotion ? .25 : 1);
@@ -676,7 +680,7 @@ function frame(timestamp) {
   if (mode === "ribbons") ribbons();
   else if (mode === "building") bouncingBuilding(delta * (reduceMotion ? .25 : 1));
   else if (mode === "orbit") orbits();
-  requestAnimationFrame(frame);
+  animationFrame = requestAnimationFrame(frame);
 }
 
 async function holdScreen() {
@@ -707,6 +711,8 @@ modeButtons.forEach((button) => button.addEventListener("click", () => {
     enterpriseMapTimer = null;
   }
   enterpriseMap3d?.setActive(mode === "map");
+  motivationScreen.setActive(mode === 'motivation');
+  if (mode !== 'motivation' && animationFrame === null) animationFrame = requestAnimationFrame(frame);
 }));
 
 enterpriseMapBack?.addEventListener("click", () => { void leaveEnterpriseBuilding(); });
@@ -784,8 +790,9 @@ window.addEventListener("resize", resize);
 resize();
 syncMusicButton();
 showControls();
-requestAnimationFrame(frame);
+animationFrame = requestAnimationFrame(frame);
 void holdScreen();
 updateClock();
 if (mode === "shift") ensureShiftBoard();
 if (mode === "map") ensureEnterpriseMap();
+motivationScreen.setActive(mode === 'motivation');

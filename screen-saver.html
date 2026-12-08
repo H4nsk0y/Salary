@@ -127,6 +127,7 @@
     @media (max-width: 640px) { .controls { top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; gap: 7px; padding: 8px; } .brand { width: 100%; font-size: 17px; } .modes { order: 3; width: 100%; overflow-x:auto; } .modes button { flex: 1 0 auto; padding-inline: 8px; font-size: 12px; } .action { min-height: 36px; font-size: 12px; } }
   </style>
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
+  <link rel="stylesheet" href="./styles/pages/shift-motivation.css" />
 </head>
 <body>
   <div id="alvisaPageLoader" class="alvisa-page-loader" role="status" aria-live="polite" aria-label="Загрузка данных"></div>
@@ -139,6 +140,7 @@
       <button type="button" data-mode="building" aria-pressed="false">Корпус</button>
       <button type="button" data-mode="orbit" aria-pressed="false">Орбиты</button>
       <button type="button" data-mode="shift" aria-pressed="false">Живая смена</button>
+      <button type="button" data-mode="motivation" aria-pressed="false">Мотивация</button>
       <button type="button" data-mode="map" aria-pressed="false">Карта</button>
     </div>
     <button id="musicToggleBtn" class="action music-toggle" type="button" aria-pressed="false" aria-label="Включить музыку" title="Включить музыку">
@@ -149,6 +151,14 @@
     <a class="action" href="settings.html">В настройки</a>
     <a id="returnToPage" class="action" href="profile.html">В профиль</a>
   </div>
+  <section id="motivationScreen" class="motivation-screen" aria-label="Мотивация">
+    <div class="motivation-content">
+      <h1 data-motivation-title>Загружаю вашу смену…</h1>
+      <div class="motivation-amount" data-motivation-amount aria-live="off" aria-label="Расчётный заработок после налога">—</div>
+      <p data-motivation-detail>Проверяю личный табель</p>
+      <button type="button" class="action" data-motivation-action>Обновить</button>
+    </div>
+  </section>
   <section id="shiftBoard" class="shift-board" aria-live="polite">
     <div class="shift-board-inner">
       <header class="shift-board-head">
@@ -185,6 +195,6 @@
       </div>
     </section>
   </section>
-  <script type="module" src="./js/screen-saver.js?v=20261203-2"></script>
+  <script type="module" src="./js/screen-saver.js?v=20261208-1"></script>
 </body>
 </html>

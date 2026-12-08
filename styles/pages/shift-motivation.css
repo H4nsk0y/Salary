@@ -1,0 +1,9 @@
+.motivation-screen { position:fixed; z-index:1; inset:0; display:none; align-items:center; justify-content:center; overflow:auto; padding:160px 24px max(44px,env(safe-area-inset-bottom)); background:rgba(8,10,11,.9); }
+body[data-mode="motivation"] .motivation-screen { display:flex; }
+.motivation-content { width:100%; max-width:1100px; margin:auto; text-align:center; }
+.motivation-content h1 { margin:0 0 28px; font-family:Anticva,Georgia,serif; font-size:42px; line-height:1.2; font-weight:400; }
+.motivation-amount { min-height:120px; color:#dfc48d; font-size:96px; line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; text-shadow:0 3px 22px rgba(0,0,0,.4); }
+.motivation-content p { color:#b0b6ba; font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
+.motivation-content [data-motivation-detail] { margin:18px 0 24px; color:#969ea4; font-variant-numeric:tabular-nums; }
+@media(max-width:640px) { .motivation-screen { padding:178px 16px 36px; } .motivation-content h1 { font-size:28px; margin-bottom:22px; } .motivation-amount { font-size:44px; min-height:60px; } .motivation-content p { font-size:12px; } }
+@media(max-height:500px) { .motivation-screen { align-items:flex-start; padding-top:130px; } .motivation-content h1 { font-size:26px; margin-bottom:14px; } .motivation-amount { font-size:48px; min-height:60px; } }

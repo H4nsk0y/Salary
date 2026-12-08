@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const enabled = Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BUDGET_BASE_URL);
+test('motivation opens through screensaver, handles nights, privacy, visibility and mobile layout', { skip: !enabled }, async () => {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
+  const base = process.env.BUDGET_BASE_URL;
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  await context.addInitScript(() => {
+    window.fixture = { now: Date.parse('2026-11-23T14:00:00+03:00'), reads: 0, protected: false, permit: false, hidden: false };
+    Date.now = () => window.fixture.now + (window.fixture.running ? performance.now() - window.fixture.wallStart : 0);
+    Object.defineProperty(document, 'hidden', { get: () => window.fixture.hidden });
+    window.originalInterval = window.setInterval;
+    window.motivationTimers = new Set();
+    window.setInterval = (fn, ms, ...args) => { const id = window.originalInterval(fn, ms, ...args); if (ms === 1000 && fn.name === 'tick') window.motivationTimers.add(id); return id; };
+    const clear = window.clearInterval;
+    window.clearInterval = id => { window.motivationTimers.delete(id); clear(id); };
+    window.motivationFrames = new Set();
+    const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame;
+    window.requestAnimationFrame = fn => {
+      let id;
+      id = request(time => { window.motivationFrames.delete(id); fn(time); });
+      if (fn.name === 'animateAmount') window.motivationFrames.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = id => { window.motivationFrames.delete(id); cancel(id); };
+  });
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(base).origin) return route.abort();
+    if (url.pathname === '/js/auth.js') return route.fulfill({ contentType: 'text/javascript', body: 'export async function getSession(){return window.fixture.guest?null:{user:{id:"motivation-test"}};}' });
+    if (url.pathname === '/js/supabaseClient.js') return route.fulfill({ contentType: 'text/javascript', body: 'export const supabase={auth:{onAuthStateChange(fn){window.fixture.auth=fn;return {data:{subscription:{unsubscribe(){}}}}}}};' });
+    if (url.pathname === '/js/moneyPrivacy.js') return route.fulfill({ contentType: 'text/javascript', body: 'export const isMoneyProtectionEnabled=p=>p.hide_money;export const createMoneyAccessGuard=()=>async()=>window.fixture.permit;' });
+    if (url.pathname === '/js/db.js') return route.fulfill({ contentType: 'text/javascript', body: `
+      export async function getMyProfile(){return {user_id:'motivation-test',oklad:60000,tax_rate:.13,hide_money:window.fixture.protected};}
+      export async function loadTimesheet(year,month){window.fixture.reads++;if(window.fixture.fail)throw new Error('test network unavailable');if(year!==2026||month!==10)return null;
+        const p=Object.fromEntries(['dayHours','nightHours','leaveType','isHoliday','isTransferredOff','isShortDay'].map(k=>[k,Array(30).fill(0)]));
+        p.dayHours[22]=11;p.dayHours[23]=2;p.nightHours[23]=2;p.dayHours[24]=4;p.nightHours[24]=7;p.dayHours[25]=2;p.nightHours[25]=5;return p;}
+    ` });
+    if (url.pathname === '/js/productionCalendar.js') return route.fulfill({ contentType: 'text/javascript', body: 'export async function getProductionCalendarMonth(){return {}};export function shouldApplyProductionCalendar(){return false;}' });
+    return route.continue();
+  });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  const amount = () => page.locator('[data-motivation-amount]').textContent();
+  const jump = async value => { await page.evaluate(value => { window.fixture.now = Date.parse(value + '+03:00'); document.dispatchEvent(new Event('visibilitychange')); }, value); };
+  try {
+    await page.goto(base + '/screen-saver.html?mode=building', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Мотивация', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-title]').textContent === 'Заработано за смену');
+    assert.match(await amount(), /2.*307/);
+    assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 06:00:00 (50%)');
+    assert.equal(await page.locator('.motivation-note').count(), 0);
+    const reads = await page.evaluate(() => window.fixture.reads);
+    await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(() => window.fixture.reads), reads);
+    const smooth = await page.evaluate(async () => {
+      const el = document.querySelector('[data-motivation-amount]');
+      const samples = new Set();
+      const observer = new MutationObserver(() => samples.add(el.textContent));
+      observer.observe(el, { childList: true });
+      window.fixture.wallStart = performance.now(); window.fixture.running = true;
+      await new Promise(resolve => setTimeout(resolve, 750));
+      window.fixture.running = false; observer.disconnect();
+      return samples.size;
+    });
+    assert.ok(smooth >= 4, `Expected intermediate amounts within a second, saw ${smooth}`);
+    assert.equal(await page.evaluate(() => window.fixture.reads), reads);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => window.motivationFrames.size === 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => window.motivationFrames.size > 0);
+    await page.screenshot({ path: 'C:/Users/Hanskoy/AppData/Local/Temp/alvisa-motivation-desktop.png' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Мотивация', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-title]').textContent === 'Заработано за смену');
+    assert.match(await amount(), /2.*307/);
+    await jump('2026-11-24T23:59:59');
+    await jump('2026-11-25T00:00:01');
+    assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 07:59:59 (33%)');
+    assert.notEqual(await amount(), '—');
+    await jump('2026-11-25T08:00:00');
+    assert.equal(await page.locator('[data-motivation-title]').textContent(), 'Смена завершена');
+    assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 00:00:00 (100%)');
+    await jump('2026-11-25T20:00:00'); assert.match(await amount(), /^0,00/);
+    assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 12:00:00 (0%)');
+    await page.evaluate(() => { window.fixture.hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await page.evaluate(() => window.motivationTimers.size), 0);
+    assert.equal(await page.evaluate(() => window.motivationFrames.size), 0);
+    assert.equal(await amount(), '—');
+    await page.evaluate(() => { window.fixture.now = Date.parse('2026-11-26T04:00:00+03:00'); window.fixture.hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
+    assert.notEqual(await amount(), '—');
+    assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 04:00:00 (66%)');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'C:/Users/Hanskoy/AppData/Local/Temp/alvisa-motivation-mobile.png' });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const bounds = await page.locator('.motivation-content').boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.y >= 120);
+    await page.getByRole('button', { name: 'Корпус', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.motivationTimers.size), 0);
+    assert.equal(await page.evaluate(() => window.motivationFrames.size), 0);
+    await page.getByRole('button', { name: 'Мотивация', exact: true }).click();
+    await page.evaluate(() => window.fixture.auth('SIGNED_OUT', null));
+    assert.equal(await amount(), '—');
+    assert.equal(await page.evaluate(() => window.motivationFrames.size), 0);
+    assert.equal(await page.evaluate(() => window.motivationTimers.size), 0);
+    await page.evaluate(() => { window.fixture.protected = true; });
+    await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-title]').textContent === 'Заработок скрыт');
+    assert.equal(await amount(), '—');
+    await page.getByRole('button', { name: 'Показать', exact: true }).click(); assert.equal(await amount(), '—');
+    await page.evaluate(() => { window.fixture.permit = true; });
+    await page.getByRole('button', { name: 'Показать', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-amount]').textContent !== '—');
+    await page.evaluate(() => { window.fixture.fail = true; });
+    await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-title]').textContent === 'Не удалось загрузить табель');
+    assert.equal(await amount(), '—');
+    await page.evaluate(() => { window.fixture.guest = true; });
+    const guestReads = await page.evaluate(() => window.fixture.reads);
+    await page.getByRole('button', { name: 'Повторить', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-motivation-title]').textContent === 'Войдите в аккаунт');
+    assert.equal(await page.evaluate(() => window.fixture.reads), guestReads);
+    assert.equal(await amount(), '—');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); await browser.close(); }
+});
