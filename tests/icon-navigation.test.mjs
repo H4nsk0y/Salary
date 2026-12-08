@@ -4,7 +4,7 @@ import test from "node:test";
 
 const read = (name) => readFile(new URL(`../${name}`, import.meta.url), "utf8");
 
-test("owner hub uses distinct accessible icon navigation", async () => {
+test("owner hub uses large named actions and a separate department picker", async () => {
   const page = await read("owner.html");
   for (const label of ["Пользователи", "Аналитика", "Идеи", "Состояние системы"]) {
     assert.match(page, new RegExp(`aria-label="${label}"`));
@@ -13,6 +13,10 @@ test("owner hub uses distinct accessible icon navigation", async () => {
   for (const tone of ["users", "analytics", "ideas", "status"]) {
     assert.match(page, new RegExp(`owner-${tone}-link`));
   }
+  assert.match(page, /id="ownerActions" class="owner-action-grid"/);
+  assert.match(page, /id="openDepartmentsBtn"/);
+  assert.match(page, /<dialog id="departmentsDialog"/);
+  assert.match(page, /class="owner-action-title">Пользователи/);
 });
 
 test("profile actions keep only icons visible and retain accessible labels", async () => {

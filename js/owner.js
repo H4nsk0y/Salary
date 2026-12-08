@@ -23,6 +23,11 @@ const statusPill = document.getElementById("statusPill");
 const errorBox = document.getElementById("errorBox");
 const departmentsGrid = document.getElementById("departmentsGrid");
 const departmentsCount = document.getElementById("departmentsCount");
+const departmentsDialog = document.getElementById("departmentsDialog");
+const openDepartmentsBtn = document.getElementById("openDepartmentsBtn");
+const departmentSearch = document.getElementById("departmentSearch");
+const pickerStatus = document.getElementById("departmentPickerStatus");
+const retryDepartmentsBtn = document.getElementById("retryDepartmentsBtn");
 
 const departmentManagerSection = document.getElementById("departmentManagerSection");
 const departmentManagerTitle = document.getElementById("departmentManagerTitle");
@@ -44,8 +49,38 @@ const broadcastUpdatesBtn = document.getElementById("broadcastUpdatesBtn");
 
 let selectedDepartment = null;
 let isDepartmentBusy = false;
+let hasOwnerAccess = false;
+let departmentsLoading = false;
+let loadedDepartments = null;
+let previousBodyOverflow = "";
+
+openDepartmentsBtn?.addEventListener("click", () => {
+  if (!hasOwnerAccess || departmentsDialog.open) return;
+  previousBodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  departmentSearch.value = "";
+  filterDepartments();
+  departmentsDialog.showModal();
+  openDepartmentsBtn.setAttribute("aria-expanded", "true");
+  departmentSearch.focus();
+});
+document.getElementById("closeDepartmentsBtn")?.addEventListener("click", () => departmentsDialog.close());
+departmentsDialog?.addEventListener("close", () => {
+  document.body.style.overflow = previousBodyOverflow;
+  openDepartmentsBtn?.setAttribute("aria-expanded", "false");
+});
+departmentsDialog?.addEventListener("click", event => {
+  if (event.target !== departmentsDialog) return;
+  const rect = departmentsDialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) departmentsDialog.close();
+});
+departmentSearch?.addEventListener("input", filterDepartments);
+retryDepartmentsBtn?.addEventListener("click", () => {
+  void loadDepartments().catch(error => setError(error?.message || "Не удалось загрузить отделы."));
+});
 
 broadcastUpdatesBtn?.addEventListener("click", async () => {
+  if (!hasOwnerAccess) return;
   const confirmed = await confirmDialog({
     title: "Сообщить всем об обновлении?",
     message: "Пользователи с активными push-уведомлениями получат сообщение о новой версии ALVISA SALARY.",
@@ -116,56 +151,70 @@ function buildPersonLabel(row) {
 
 function renderDepartments(departments) {
   if (!departmentsGrid) return;
-
-  departmentsGrid.innerHTML = "";
-
-  if (!departments.length) {
-    const empty = document.createElement("div");
-    empty.className = "owner-empty p-4 text-sm text-slate-300/90";
-    empty.textContent = "Отделы не найдены.";
-    departmentsGrid.appendChild(empty);
-    if (departmentsCount) departmentsCount.textContent = "0 отделов";
-    return;
-  }
-
-  if (departmentsCount) {
-    departmentsCount.textContent = `${departments.length} отделов`;
-  }
-
+  departmentsGrid.replaceChildren();
   for (const department of departments) {
-    const card = document.createElement("article");
-    card.className = "owner-department-card p-5";
-
-    const title = document.createElement("div");
-    title.className = "text-lg font-semibold text-slate-100";
-    title.textContent = department.name || department.key;
-
-    const key = document.createElement("div");
-    key.className = "mt-1 text-xs text-slate-400";
-    key.textContent = `Ключ: ${department.key}`;
-
-    const actions = document.createElement("div");
-    actions.className = "mt-4 flex flex-wrap gap-2";
-
-    const openBtn = document.createElement("a");
-    openBtn.href = `admin.html?department=${encodeURIComponent(department.key)}`;
-    openBtn.className =
-      "owner-button-primary px-4 py-2.5 text-sm font-semibold transition";
-    openBtn.textContent = "Открыть табель";
-
+    const name = department.name || department.key;
+    const row = document.createElement("div");
+    row.className = "owner-department-choice";
+    row.dataset.search = `${name} ${department.key}`.toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
+    const link = document.createElement("a");
+    link.href = `admin.html?department=${encodeURIComponent(department.key)}`;
+    link.setAttribute("aria-label", `Открыть табель: ${name}`);
+    const title = document.createElement("span");
+    title.textContent = name;
+    const arrow = document.createElement("span");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "↗";
+    link.append(title, arrow);
     const manageBtn = document.createElement("button");
     manageBtn.type = "button";
-    manageBtn.className =
-      "owner-button px-4 py-2.5 text-sm font-semibold ring-1 ring-white/10 transition";
-    manageBtn.textContent = "Управлять составом";
+    manageBtn.className = "owner-department-manage";
+    manageBtn.title = `Управлять составом: ${name}`;
+    manageBtn.setAttribute("aria-label", manageBtn.title);
+    const icon = document.querySelector(".owner-users-link > svg");
+    if (icon) manageBtn.append(icon.cloneNode(true));
     manageBtn.addEventListener("click", async () => {
-      await openDepartmentManager(department);
+      departmentsDialog.close();
+      try { await openDepartmentManager(department); }
+      catch (error) { setStatus("Ошибка загрузки", "err"); setError(error?.message || "Не удалось загрузить состав отдела."); }
     });
-
-    actions.append(openBtn, manageBtn);
-    card.append(title, key, actions);
-    departmentsGrid.appendChild(card);
+    row.append(link, manageBtn);
+    departmentsGrid.append(row);
   }
+  filterDepartments();
+}
+
+function filterDepartments() {
+  if (!departmentsGrid) return;
+  const query = String(departmentSearch?.value || "").trim().toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
+  let visible = 0;
+  for (const row of departmentsGrid.children) {
+    row.hidden = !row.dataset.search.includes(query);
+    if (!row.hidden) visible++;
+  }
+  if (departmentsCount) departmentsCount.textContent = query ? `${visible} / ${loadedDepartments?.length || 0}` : String(visible);
+  if (loadedDepartments !== null) pickerStatus.textContent = visible ? "" : query ? "Отдел не найден." : "Отделы пока не добавлены.";
+}
+
+async function loadDepartments() {
+  if (!hasOwnerAccess || departmentsLoading) return;
+  departmentsLoading = true;
+  pickerStatus.textContent = "Загружаю отделы…";
+  retryDepartmentsBtn.hidden = true;
+  try {
+    const departments = await listAllDepartments();
+    loadedDepartments = departments;
+    renderDepartments(departments);
+    const forms = { one: "отдел", few: "отдела", many: "отделов", other: "отдела" };
+    const label = `${departments.length} ${forms[new Intl.PluralRules("ru").select(departments.length)]}`;
+    document.getElementById("departmentsLaunchCount").textContent = label;
+    setError(null);
+    setStatus("Готово", "ok");
+  } catch (error) {
+    pickerStatus.textContent = "Не удалось загрузить отделы. Проверьте соединение и попробуйте снова.";
+    retryDepartmentsBtn.hidden = false;
+    throw error;
+  } finally { departmentsLoading = false; }
 }
 
 function renderDepartmentMembers(rows) {
@@ -434,6 +483,8 @@ async function openDepartmentManager(department) {
     behavior: "smooth",
     block: "start",
   });
+  departmentManagerTitle?.setAttribute("tabindex", "-1");
+  departmentManagerTitle?.focus({ preventScroll: true });
 }
 
 refreshDepartmentBtn?.addEventListener("click", async () => {
@@ -516,11 +567,13 @@ addEditorBtn?.addEventListener("click", async () => {
       return;
     }
 
+    hasOwnerAccess = true;
+    document.getElementById("ownerActions").hidden = false;
+
     startPresenceHeartbeat("Owner: отделы");
 
     setStatus("Загружаю отделы…", "busy");
-    const departments = await listAllDepartments();
-    renderDepartments(departments);
+    await loadDepartments();
 
     setStatus("Готово", "ok");
   } catch (e) {
