@@ -1,0 +1,13 @@
+.admin-zoom { display:flex; align-items:center; gap:2px; border:1px solid #41464b; border-radius:6px; background:#15191d; }
+.admin-zoom button,.admin-zoom select { min-height:36px; border:0; background:transparent; color:#f1eee8; font:600 12px Inter,system-ui,sans-serif; }
+.admin-zoom button { width:32px; display:grid; place-items:center; cursor:pointer; }
+.admin-zoom svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; }
+.admin-zoom #tableZoomButton { display:flex; justify-content:space-between; gap:6px; width:116px; padding:0 6px; color:#e4c487; }
+.admin-zoom select[hidden] { display:none; }
+.admin-zoom-menu { position:fixed; z-index:1800; width:160px; max-height:min(420px,calc(100dvh - 24px)); overflow:auto; padding:5px; border:1px solid #41464b; border-radius:6px; background:#15191d; box-shadow:0 12px 32px #0009; color:#f1eee8; }
+.admin-zoom-menu[hidden] { display:none; }
+.admin-zoom-menu button { display:block; width:100%; min-height:32px; border:0; border-radius:4px; background:transparent; color:inherit; text-align:left; padding:6px 12px; font:500 13px Inter,system-ui,sans-serif; cursor:pointer; }
+.admin-zoom-menu button[aria-selected="true"] { background:#522133; color:#f2d89f; }
+.admin-zoom-menu button:hover,.admin-zoom-menu button:focus-visible { background:#30353a; outline:1px solid #c6a15b; outline-offset:-1px; }
+.admin-zoom :focus-visible { outline:2px solid #c6a15b; outline-offset:1px; }
+@media (max-width:767px),(pointer:coarse) { .admin-zoom { display:none; } }

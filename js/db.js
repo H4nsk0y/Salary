@@ -51,7 +51,6 @@ export async function deleteDepartmentTimesheetSnapshot(id) {
   if (error) throw error;
 }
 import { getSession } from "./auth.js";
-import { isProfileCompleteForTimesheet } from "./profileCompletion.js";
 
 export class BudgetConflict extends Error {}
 
@@ -871,8 +870,7 @@ export async function listManagedDepartmentMembers(departmentKey) {
   const secured = await supabase.rpc("list_managed_department_members", { p_department_key: key });
   if (!secured.error) {
     return (secured.data ?? [])
-      .map((row) => ({ ...row, weekly_hours: normalizeWeeklyHours(row.weekly_hours) }))
-      .filter((member) => isProfileCompleteForTimesheet(member));
+      .map((row) => ({ ...row, weekly_hours: normalizeWeeklyHours(row.weekly_hours) }));
   }
   const securedError = [secured.error.code, secured.error.message, secured.error.details].filter(Boolean).join(" ");
   // Compatibility before 066 is deployed; never fall back after an access denial.
@@ -957,7 +955,7 @@ export async function listManagedDepartmentMembers(departmentKey) {
       created_at: profile?.created_at ?? null,
       sort_order: memberRows?.find((row) => row.user_id === userId)?.sort_order ?? null,
     };
-  }).filter((member) => isProfileCompleteForTimesheet(member));
+  });
 }
 
 export async function listEgaisDepartmentTimesheetView(year, month) {

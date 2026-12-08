@@ -1,0 +1,21 @@
+@font-face { font-family:Anticva; src:url('../../fonts/Anticva-Regular.otf') format('opentype'); font-display:swap; }
+* { box-sizing:border-box; }
+body { margin:0; background:#0b0d0f; color:#f1eee8; font-family:Inter,system-ui,sans-serif; letter-spacing:0; }
+.fortune-shell { max-width:1100px; margin:auto; padding-inline:24px; padding-bottom:40px; }
+.fortune-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid #303439; padding:24px 0 16px; }
+.fortune-heading h1 { margin:0; font:36px/1.2 Anticva,serif; }
+.fortune-heading a { color:#b6bcc2; font-size:13px; }
+.fortune-heading a:hover { color:#e4c487; }
+.fortune-scene { width:100%; height:min(52dvh,480px); min-height:260px; position:relative; }
+.fortune-scene canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y; }
+.fortune-scene canvas:active { cursor:grabbing; }
+.fortune-form { display:flex; gap:10px; max-width:650px; margin:0 auto; }
+.fortune-form input { flex:1; min-width:0; padding:13px 15px; border:1px solid #41464b; border-radius:6px; background:#15191d; color:#f1eee8; font:14px Inter,system-ui,sans-serif; }
+.fortune-form button { min-height:46px; padding:12px 18px; border:1px solid #a34a67; border-radius:6px; background:#7a1638; color:#fff; font:600 14px Inter,system-ui,sans-serif; cursor:pointer; }
+.fortune-form button:hover { background:#922247; }
+.fortune-form button:disabled { opacity:.65; cursor:wait; }
+.fortune-form :focus-visible,.fortune-heading a:focus-visible { outline:2px solid #c6a15b; outline-offset:3px; }
+.fortune-answer { min-height:76px; max-width:650px; margin:20px auto 0; text-align:center; font:24px/1.5 Anticva,serif; color:#e4c487; overflow-wrap:anywhere; transition:opacity .25s; }
+.fortune-answer.is-thinking { opacity:.3; }
+@media(max-width:600px) { .fortune-shell { padding-inline:16px; } .fortune-heading h1 { font-size:28px; } .fortune-form { flex-direction:column; } .fortune-answer { font-size:21px; } }
+@media(prefers-reduced-motion:reduce) { .fortune-answer { transition:none; } }

@@ -433,6 +433,8 @@ function syncTopTableScrollWidth() {
   topTableScroll.scrollLeft = tableScrollable.scrollLeft;
 }
 
+window.addEventListener("alvisa:table-zoom", syncTopTableScrollWidth);
+
 function syncTopScrollFromTable() {
   if (!topTableScroll || !tableScrollable || isSyncingHorizontalScroll) return;
 
@@ -470,9 +472,11 @@ function scrollTableToColumn(dayIdx0) {
 
   const firstCell = mobileActiveState?.dayInputs?.[dayIdx0]?.closest("td") || cells[0];
   const containerWidth = scrollContainer.clientWidth;
-  const cellLeft = firstCell.offsetLeft;
-  const cellWidth = firstCell.offsetWidth;
-  const labelWidth = isMobileNow() ? 56 : 190;
+  const cellRect = firstCell.getBoundingClientRect();
+  const viewportRect = scrollContainer.getBoundingClientRect();
+  const cellLeft = cellRect.left - viewportRect.left + scrollContainer.scrollLeft - scrollContainer.clientLeft;
+  const cellWidth = cellRect.width;
+  const labelWidth = scrollContainer.querySelector(".label-cell")?.getBoundingClientRect().width || (isMobileNow() ? 56 : 190);
   const targetScrollLeft =
     cellLeft - labelWidth - (containerWidth - labelWidth) / 2 + cellWidth / 2;
 

@@ -36,7 +36,7 @@ test("monthly maintenance reports inactive users only to owners", async () => {
   assert.match(edge, /constantTimeEqual/);
 });
 
-test("admin timesheet excludes incomplete profiles", async () => {
+test("admin timesheet does not hide assigned employees with incomplete profiles", async () => {
   const db = await read("js/db.js");
-  assert.match(db, /filter\(\(member\) => isProfileCompleteForTimesheet\(member\)\)/);
+  assert.doesNotMatch(db, /filter\(\(member\) => isProfileCompleteForTimesheet\(member\)\)/);
 });
