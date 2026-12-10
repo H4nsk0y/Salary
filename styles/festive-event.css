@@ -1,21 +1,9 @@
 /* Static snow caps are scoped to the stylesheet mounted by the festive event. */
-.app-top-header a[data-nav-key="home"] > span,
-.home-hero .brand-title {
+.app-top-header a[data-nav-key="home"] > span {
   position: relative;
 }
 
-.home-hero .brand-title {
-  display: inline-block;
-  max-inline-size: 100%;
-  padding-inline: .09em;
-}
-
-.home-hero .brand-title-text {
-  display: block;
-}
-
-.app-top-header a[data-nav-key="home"] > span::before,
-.home-hero .brand-title::before {
+.app-top-header a[data-nav-key="home"] > span::before {
   content: "";
   position: absolute;
   z-index: 1;
@@ -29,14 +17,8 @@
   height: .33em;
 }
 
-.home-hero .brand-title::before {
-  inset: -.14em 0 auto;
-  height: .18em;
-}
-
 @media (forced-colors: active), print {
-  .app-top-header a[data-nav-key="home"] > span::before,
-  .home-hero .brand-title::before { display: none; }
+  .app-top-header a[data-nav-key="home"] > span::before { display: none; }
 }
 
 .festive-snow {

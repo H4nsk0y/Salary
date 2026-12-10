@@ -47,7 +47,7 @@ test("seasonal controls and stable owner navigation", {
     return { page, requests, errors };
   }
   try {
-    await t.test("snow caps decorate both home wordmarks and disappear when the event ends", async () => {
+    await t.test("both plaques have a snow cap even when the shared stylesheet has no home cap", async () => {
       for (const width of [1440, 390, 320]) {
         const { page, errors } = await open({
           date: "2027-01-09T23:59:55+03:00", timed: true, width,

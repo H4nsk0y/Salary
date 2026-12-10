@@ -149,6 +149,30 @@
       text-shadow: 0 2px 2px rgba(0, 0, 0, .42), 0 5px 12px rgba(0, 0, 0, .35);
     }
 
+    /* Keep the home plaque and its cap together so a cached festive stylesheet cannot omit the cap. */
+    body:has(.festive-controls) .home-hero .brand-title {
+      position: relative;
+      display: inline-block;
+      max-inline-size: 100%;
+      padding-inline: .09em;
+    }
+
+    body:has(.festive-controls) .home-hero .brand-title-text { display: block; }
+
+    body:has(.festive-controls) .home-hero .brand-title::before {
+      content: "";
+      position: absolute;
+      inset: -.19em 0 auto;
+      height: .245em;
+      z-index: 1;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none'%3E%3Cpath fill='%23c9e2f5' d='M1 12C3 7 11 8 18 5S32 2 41 5 54 7 63 4 77 2 85 5 99 6 107 3 121 4 129 6 145 5 153 8c5 1 7 4 6 7-1 4-5 5-9 4l-10-2c-4-1-8 1-12 1-5 0-5-4-11-3-7 0-10 5-16 5-6 0-8-4-13-3-5 1-6 6-13 6-5 0-7-7-13-7-8 0-11 5-17 5-6 0-6-4-12-4-7 0-9 3-14 3-5 0-6-5-11-4C5 17 0 16 1 12Z'/%3E%3Cpath fill='%23fff' d='M1 11C3 6 11 7 18 4S32 1 41 4 54 6 63 3 77 1 85 4 99 5 107 2 121 3 129 5 145 4 153 7c5 1 7 4 6 6-2 4-5 4-9 3l-10-2c-4-1-8 1-12 1-5 0-6-3-11-3-7 0-10 4-16 4-6 0-8-3-13-2-5 1-6 5-13 5-5 0-7-6-13-6-8 0-11 5-17 5-6 0-7-4-12-4-7 0-9 3-14 3-5 0-6-4-11-3C5 15 0 15 1 11Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+
+    @media (forced-colors: active), print {
+      body:has(.festive-controls) .home-hero .brand-title::before { display: none; }
+    }
+
     .button-primary {
       display: inline-flex;
       min-height: 48px;
