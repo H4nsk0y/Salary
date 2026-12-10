@@ -47,6 +47,38 @@ test("seasonal controls and stable owner navigation", {
     return { page, requests, errors };
   }
   try {
+    await t.test("snow caps decorate both home wordmarks and disappear when the event ends", async () => {
+      for (const width of [1440, 390, 320]) {
+        const { page, errors } = await open({
+          date: "2027-01-09T23:59:55+03:00", timed: true, width,
+          path: "/index.html", reducedMotion: "reduce",
+        });
+        const heading = page.getByRole("heading", { name: "ALVISA SALARY", exact: true });
+        const home = page.getByRole("link", { name: "ALVISA SALARY — главная", exact: true });
+        const marks = page.locator('.app-top-header a[data-nav-key="home"] > span, .brand-title-word');
+        assert.equal(await marks.count(), 3);
+        await page.waitForFunction(() => getComputedStyle(document.querySelector(".brand-title-word"), "::before").backgroundImage.includes("data:image/svg+xml"));
+        await page.evaluate(() => document.fonts.ready);
+        const geometry = await marks.evaluateAll(elements => elements.map(element => {
+          const snow = getComputedStyle(element, "::before");
+          const rect = element.getBoundingClientRect();
+          return { text: element.textContent, snow: snow.backgroundImage.includes("data:image/svg+xml"),
+            pointer: snow.pointerEvents, left: rect.left, right: rect.right, width: innerWidth };
+        }));
+        for (const mark of geometry) {
+          assert.ok(mark.snow && mark.pointer === "none" && mark.left >= 0 && mark.right <= mark.width, JSON.stringify(mark));
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await home.click({ trial: true });
+        assert.match((await heading.textContent()).trim(), /^ALVISA SALARY$/);
+        if (process.env.SEASONAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SEASONAL_SCREENSHOT_DIR}/snow-caps-${width}.png` });
+        await page.clock.runFor(6000);
+        assert.ok(await marks.evaluateAll(elements => elements.every(element =>
+          getComputedStyle(element, "::before").content === "none")));
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    });
     await t.test("January 4 midnight removes findings and an open greeting but preserves snow and music", async () => {
       const { page, errors } = await open({ date: "2027-01-03T23:59:55+03:00", timed: true, path: "/index.html", huntFixture: true });
       await page.locator('.festive-controls').waitFor();
