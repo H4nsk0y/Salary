@@ -55,9 +55,9 @@ test("seasonal controls and stable owner navigation", {
         });
         const heading = page.getByRole("heading", { name: "ALVISA SALARY", exact: true });
         const home = page.getByRole("link", { name: "ALVISA SALARY — главная", exact: true });
-        const marks = page.locator('.app-top-header a[data-nav-key="home"] > span, .brand-title-word');
-        assert.equal(await marks.count(), 3);
-        await page.waitForFunction(() => getComputedStyle(document.querySelector(".brand-title-word"), "::before").backgroundImage.includes("data:image/svg+xml"));
+        const marks = page.locator('.app-top-header a[data-nav-key="home"] > span, .home-hero .brand-title');
+        assert.equal(await marks.count(), 2);
+        await page.waitForFunction(() => getComputedStyle(document.querySelector(".home-hero .brand-title"), "::before").backgroundImage.includes("data:image/svg+xml"));
         await page.evaluate(() => document.fonts.ready);
         const geometry = await marks.evaluateAll(elements => elements.map(element => {
           const snow = getComputedStyle(element, "::before");
@@ -69,6 +69,16 @@ test("seasonal controls and stable owner navigation", {
           assert.ok(mark.snow && mark.pointer === "none" && mark.left >= 0 && mark.right <= mark.width, JSON.stringify(mark));
         }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.ok(await heading.evaluate(block => {
+          const snow = getComputedStyle(block, "::before");
+          const text = block.querySelector(".brand-title-text");
+          const rect = block.getBoundingClientRect();
+          const capTop = rect.top + parseFloat(snow.top);
+          const capBottom = capTop + parseFloat(snow.height);
+          return capTop < rect.top && capBottom >= rect.top &&
+            capBottom < text.getBoundingClientRect().top &&
+            getComputedStyle(text, "::before").content === "none";
+        }), "the cap straddles the red block's top edge without covering the text");
         await home.click({ trial: true });
         assert.match((await heading.textContent()).trim(), /^ALVISA SALARY$/);
         if (process.env.SEASONAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SEASONAL_SCREENSHOT_DIR}/snow-caps-${width}.png` });
