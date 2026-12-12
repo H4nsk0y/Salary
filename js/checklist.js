@@ -1,4 +1,5 @@
 import { requireSession } from "./auth.js";
+import { supabase } from './supabaseClient.js';
 import {
   finishMyShiftChecklist,
   getMyDepartmentKey,
@@ -9,6 +10,7 @@ import {
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { setUiStatus } from "./uiStatus.js";
+import { createChecklistHandover } from './features/checklistHandover.js';
 import {
   checklistProgress,
   createChecklistItem,
@@ -55,6 +57,28 @@ let setupItems = [];
 let activeChecklist = null;
 let saveTimer = null;
 let saveChain = Promise.resolve();
+let localVersion = 0, savedVersion = 0;
+const handover = createChecklistHandover({ beforeAccept: prepareHandoverAcceptance, applyState: applyChecklistState, refreshChecklist });
+
+function applyChecklistState(state) {
+  activeChecklist = state?.active ?? null;
+  localVersion = 0; savedVersion = 0;
+  renderLatest(state?.latest_completed ?? null);
+  if (activeChecklist) renderActive(); else { closeSummary(); renderSetup(); }
+}
+
+async function refreshChecklist(force = false) {
+  if (!force && activeChecklist && localVersion > savedVersion && !(Date.parse(activeChecklist.shift_ends_at) <= Date.now())) return;
+  applyChecklistState(await getMyShiftChecklistState());
+}
+
+async function prepareHandoverAcceptance() {
+  if (activeChecklist && Date.parse(activeChecklist.shift_ends_at) <= Date.now()) {
+    window.clearTimeout(saveTimer);
+    await saveChain.catch(() => undefined);
+    await refreshChecklist(true);
+  } else await flushSave();
+}
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -76,6 +100,7 @@ function friendlyError(error) {
   }
   if (/ACTIVE_CHECKLIST_EXISTS/i.test(message)) return "У вас уже есть активная смена. Обновите страницу.";
   if (/CHECKLIST_NOT_FOUND/i.test(message)) return "Активная смена уже завершена или удалена.";
+  if (/SHIFT_ENDED/i.test(message)) return "Смена закончилась и сдана автоматически. Поздние изменения не сохраняются.";
   if (/INVALID_CHECKLIST_ITEMS/i.test(message)) return "Проверьте пункты списка: допускается до 40 пунктов по 160 символов.";
   return message || "Не удалось выполнить действие.";
 }
@@ -113,7 +138,7 @@ function renderLatest(completed) {
   const progress = checklistProgress(completed.items);
   if (latestScore) latestScore.textContent = `${progress.percent}%`;
   if (latestMeta) {
-    latestMeta.textContent = `${progress.completed} из ${progress.total} · ${formatDateTime(completed.completed_at)}`;
+    latestMeta.textContent = `${completed.auto_completed ? 'Сдана автоматически · ' : ''}${progress.completed} из ${progress.total} · ${formatDateTime(completed.completed_at)}`;
   }
   latestResult?.classList.remove("hidden");
 }
@@ -186,7 +211,7 @@ function renderActive() {
 
   activeChecklist.items = normalizeChecklistItems(activeChecklist.items);
   const progress = checklistProgress(activeChecklist.items);
-  if (activeMeta) activeMeta.textContent = `Начата ${formatDateTime(activeChecklist.started_at)}`;
+  if (activeMeta) activeMeta.textContent = `Начата ${formatDateTime(activeChecklist.started_at)}${activeChecklist.shift_ends_at ? ` · Автосдача ${formatDateTime(activeChecklist.shift_ends_at)}` : ' · Время автосдачи не определено по табелю'}`;
   if (progressValue) progressValue.textContent = `${progress.percent}%`;
   if (progressCaption) progressCaption.textContent = `${progress.completed} из ${progress.total}`;
   if (progressBar) progressBar.style.width = `${progress.percent}%`;
@@ -231,7 +256,8 @@ function renderActiveItems() {
       renderActive();
       scheduleSave();
     });
-    row.append(toggle, text, remove);
+    row.append(toggle, text);
+    if (!item.id.startsWith('handover-')) row.append(remove);
     activeList.append(row);
   });
 }
@@ -275,6 +301,7 @@ function setSaveState(message, type = "") {
 function queueSave() {
   if (!activeChecklist) return Promise.resolve();
   const checklistId = activeChecklist.id;
+  const version = localVersion;
   const snapshot = {
     items: normalizeChecklistItems(activeChecklist.items),
     remindersEnabled: activeChecklist.reminders_enabled === true,
@@ -283,6 +310,11 @@ function queueSave() {
   setSaveState("Сохраняю…");
   const operation = saveChain.catch(() => undefined).then(async () => {
     const saved = await updateMyShiftChecklist(checklistId, snapshot);
+    if (activeChecklist?.id === checklistId) savedVersion = Math.max(savedVersion, version);
+    if (activeChecklist?.id === checklistId && localVersion === version && saved?.items) {
+      activeChecklist.items = normalizeChecklistItems(saved.items);
+      renderActive();
+    }
     if (activeChecklist?.id === checklistId && saved?.next_reminder_at) {
       activeChecklist.next_reminder_at = saved.next_reminder_at;
       if (nextReminderText && activeChecklist.reminders_enabled) {
@@ -293,12 +325,14 @@ function queueSave() {
   });
   operation.catch((error) => {
     setSaveState(friendlyError(error), "error");
+    if (/SHIFT_ENDED|CHECKLIST_NOT_FOUND/.test(String(error?.message))) void refreshChecklist(true).catch(() => undefined);
   });
   saveChain = operation;
   return operation;
 }
 
 function scheduleSave() {
+  localVersion += 1;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void queueSave().catch(() => undefined), 450);
 }
@@ -422,7 +456,15 @@ summaryConfirmBtn?.addEventListener("click", async () => {
 
 async function init() {
   try {
-    await requireSession();
+    const session = await requireSession();
+    supabase.auth.onAuthStateChange((_event, current) => {
+      if (current?.user?.id === session.user.id) return;
+      window.clearTimeout(saveTimer);
+      handover.clear(); activeChecklist = null;
+      activeList?.replaceChildren(); selectedList?.replaceChildren();
+      activeView?.classList.add('hidden'); setupView?.classList.add('hidden'); latestResult?.classList.add('hidden');
+      location.reload();
+    });
   } catch {
     location.href = "login.html?next=checklist.html";
     return;
@@ -443,6 +485,7 @@ async function init() {
 
     if (activeChecklist) renderActive();
     else renderSetup();
+    await handover.init();
   } catch (error) {
     loadingNotice?.classList.add("hidden");
     setError(friendlyError(error));

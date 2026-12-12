@@ -24,7 +24,9 @@ test("static application stays inside conservative size budgets", () => {
   // This is the repository total, not the payload downloaded by one page.
   // Reserve 16 KB for the new screen and its integration with the screensaver.
   assert.ok(motivationBytes <= 16_000, `motivation JavaScript grew to ${motivationBytes} bytes`);
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  assert.ok(bytes("js/features/checklistHandover.js") <= 9_000, "handover UI exceeded 9 KB");
+  // Another 12 KB covers checklist handover UI, RPC wrappers and deadline refresh.
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {

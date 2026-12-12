@@ -94,12 +94,15 @@ serve(async (req) => {
     });
     const now = new Date();
     const nowIso = now.toISOString();
+    const { error: maintenanceError } = await serviceClient.rpc("maintain_shift_handovers");
+    if (maintenanceError) throw maintenanceError;
 
     const { data: dueRows, error: dueError } = await serviceClient
       .from("shift_checklists")
       .select("id, user_id, department_key, items, next_reminder_at")
       .eq("status", "active")
       .eq("reminders_enabled", true)
+      .or(`shift_ends_at.is.null,shift_ends_at.gt.${nowIso}`)
       .lte("next_reminder_at", nowIso)
       .order("next_reminder_at", { ascending: true })
       .limit(100);
@@ -140,6 +143,7 @@ serve(async (req) => {
         .eq("id", checklist.id)
         .eq("status", "active")
         .eq("reminders_enabled", true)
+        .or(`shift_ends_at.is.null,shift_ends_at.gt.${nowIso}`)
         .lte("next_reminder_at", nowIso)
         .select("id");
 

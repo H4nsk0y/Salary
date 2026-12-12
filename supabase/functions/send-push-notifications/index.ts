@@ -192,8 +192,9 @@ serve(async (req) => {
     const isOwnerLogin = type === "owner_login";
     const isOwnerSystem = type === 'owner_client_error' || type === 'owner_user_registered';
     const isOwnerAlert = isOwnerLogin || isOwnerSystem;
+    const isShiftHandover = type === "shift_handover_ready";
     const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    const trustedCron = (isInactiveUsersReport || isOwnerAlert) && Boolean(cronSecret) && constantTimeEqual(
+    const trustedCron = (isInactiveUsersReport || isOwnerAlert || isShiftHandover) && Boolean(cronSecret) && constantTimeEqual(
       req.headers.get("x-cron-secret") || "",
       cronSecret,
     );
@@ -205,7 +206,7 @@ serve(async (req) => {
       return jsonResponse({ error: "DEPARTMENT_REQUIRED" }, 400);
     }
 
-    const authenticatedUserId = isPushTest || isIdeaSubmitted || isShiftUnavailable
+    const authenticatedUserId = isPushTest || isIdeaSubmitted || isShiftUnavailable || (isShiftHandover && !trustedCron)
       ? await getAuthenticatedUserId({ supabaseUrl, supabaseAnonKey, authorization })
       : null;
     const allowed = trustedCron
@@ -304,6 +305,8 @@ serve(async (req) => {
       notificationsQuery = notificationsQuery
         .eq("department_key", departmentKey)
         .eq("actor_user_id", authenticatedUserId);
+    } else if (isShiftHandover && !trustedCron) {
+      notificationsQuery = notificationsQuery.eq("department_key", departmentKey).eq("actor_user_id", authenticatedUserId);
     } else if (!allUsers && !isOwnerAlert) {
       notificationsQuery = notificationsQuery.eq("department_key", departmentKey);
     }

@@ -258,6 +258,7 @@
   </style>
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
   <link rel="stylesheet" href="./styles/desktop-workspace.css?v=20261122-1">
+  <link rel="stylesheet" href="./styles/pages/checklist-handover.css">
 </head>
 <body data-desktop-workspace="checklist">
   <div id="alvisaPageLoader" class="alvisa-page-loader" role="status" aria-live="polite" aria-label="Загрузка данных"></div>
@@ -284,6 +285,20 @@
     <section id="latestResult" class="panel latest-result hidden" aria-live="polite">
       <div id="latestScore" class="latest-score">—</div>
       <div><strong>Последняя смена сдана</strong><span id="latestMeta">—</span></div>
+    </section>
+
+    <section id="handoverSection" class="handover-section hidden" aria-labelledby="handoverTitle">
+      <header class="handover-head"><h2 id="handoverTitle">Передача по смене</h2><button id="handoverRefresh" class="secondary-button" type="button">Обновить</button></header>
+      <div id="handoverIncoming"></div>
+      <p id="handoverStatus" class="handover-status" role="status" aria-live="polite"></p>
+      <details><summary>Передать по смене</summary>
+        <form id="handoverForm" class="handover-form" novalidate>
+          <label>Задания — каждое с новой строки<textarea id="handoverTasks" class="text-input" rows="3" maxlength="3400"></textarea></label>
+          <label>Информация для сменщика<textarea id="handoverNote" class="text-input" rows="3" maxlength="4000"></textarea></label>
+          <p id="handoverUnavailable" hidden>Передача доступна во время вашей смены по табелю.</p>
+          <button id="handoverSend" class="primary-button" type="submit" disabled>Передать сменщикам</button>
+        </form>
+      </details>
     </section>
 
     <section id="setupView" class="panel setup-grid hidden">
@@ -366,6 +381,6 @@
 
   <div data-app-footer></div>
 <script type="module" src="./js/nav.js?v=20261203-3"></script>
-  <script type="module" src="./js/checklist.js?v=20261111-1"></script>
+  <script type="module" src="./js/checklist.js?v=20261212-1"></script>
 </body>
 </html>

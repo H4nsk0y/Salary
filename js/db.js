@@ -1415,6 +1415,29 @@ export async function getMyShiftChecklistHistory() {
   return Array.isArray(data) ? data : [];
 }
 
+export async function getMyShiftHandovers() {
+  await requireUserId();
+  const { data, error } = await supabase.rpc("get_my_shift_handovers");
+  if (error) throw error;
+  return data ?? { can_send: false, incoming: [] };
+}
+
+export async function sendMyShiftHandover({ requestId, tasks, note }) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc("send_my_shift_handover", {
+    p_request_id: requestId, p_tasks: tasks, p_note: note,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function acceptMyShiftHandover(receiptId) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc("accept_my_shift_handover", { p_receipt_id: receiptId });
+  if (error) throw error;
+  return data;
+}
+
 export async function listDepartmentActiveChecklists() {
   await requireUserId();
   const { data, error } = await supabase.rpc("list_department_active_checklists");
