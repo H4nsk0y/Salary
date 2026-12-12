@@ -5,6 +5,8 @@ import { test } from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const bytes = (path) => statSync(new URL(path, root)).size;
+// Git serves LF files; Windows checkouts may use CRLF without changing the shipped code.
+const scriptBytes = (path) => Buffer.byteLength(read(path).replace(/\r\n/g, "\n"), "utf8");
 
 function listJavaScriptFiles(directory = "js") {
   return readdirSync(new URL(`${directory}/`, root), { withFileTypes: true }).flatMap((entry) => {
@@ -16,15 +18,15 @@ function listJavaScriptFiles(directory = "js") {
 
 test("static application stays inside conservative size budgets", () => {
   const scripts = listJavaScriptFiles();
-  const totalScriptBytes = scripts.reduce((total, path) => total + bytes(path), 0);
-  const largestScriptBytes = Math.max(...scripts.map(bytes));
-  const motivationBytes = bytes("js/features/shiftMotivation.js") + bytes("js/features/shiftMotivationScreen.js");
+  const totalScriptBytes = scripts.reduce((total, path) => total + scriptBytes(path), 0);
+  const largestScriptBytes = Math.max(...scripts.map(scriptBytes));
+  const motivationBytes = scriptBytes("js/features/shiftMotivation.js") + scriptBytes("js/features/shiftMotivationScreen.js");
 
   // Includes maps, budget, seasonal features, diagnostics, offline guards and the optional fortune scene.
   // This is the repository total, not the payload downloaded by one page.
   // Reserve 16 KB for the new screen and its integration with the screensaver.
   assert.ok(motivationBytes <= 16_000, `motivation JavaScript grew to ${motivationBytes} bytes`);
-  assert.ok(bytes("js/features/checklistHandover.js") <= 9_000, "handover UI exceeded 9 KB");
+  assert.ok(scriptBytes("js/features/checklistHandover.js") <= 9_000, "handover UI exceeded 9 KB");
   // Another 12 KB covers checklist handover UI, RPC wrappers and deadline refresh.
   assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
