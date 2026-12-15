@@ -3,13 +3,14 @@ import { getProductionCalendarMonth, shouldApplyProductionCalendar } from "../pr
 import { kopecks, salaryMonths } from "./budgetModel.js";
 import { computeSalary, computePaymentSplit, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE } from "../calc.js";
 import { getBaseDayHoursByProfile, normalizeNormSnapshot, normalizeLeaveTypeLegacy } from "./timesheetValues.js";
+import { calculateDatedPay, hasDatedPay, hydrateDatedPay } from './datedPay.js';
 const key = (year, month) => `${year}-${month}`;
 const dateISO = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export function salaryAmount(payload, field, fallback) {
   const summary = payload?.paySummary;
   const raw = (summary?.actual?.confirmedAt ? summary.actual[field] : null)
-    ?? summary?.calculated?.[field] ?? summary?.[field] ?? fallback?.[field];
+    ?? (hasDatedPay(payload) ? fallback?.[field] : summary?.calculated?.[field] ?? summary?.[field] ?? fallback?.[field]);
   if (!["number", "string"].includes(typeof raw) || !String(raw).trim()) return undefined;
   const amount = kopecks(raw);
   return Number.isSafeInteger(amount) && amount >= 0 ? amount : undefined;
@@ -19,6 +20,7 @@ export function salaryAmount(payload, field, fallback) {
 // but do not invent a schedule or a payment when the month's table is missing.
 export function calculateBudgetPayments(payload, profile = {}) {
   if (!payload || !Array.isArray(payload.dayHours) || !Array.isArray(payload.nightHours)) return null;
+  if (hasDatedPay(payload)) return calculateDatedPay(payload, profile);
   const summary = payload.paySummary?.calculated ?? payload.paySummary ?? {};
   const snapshot = payload.moneySnapshot ?? {};
   const base = Number(snapshot.okladSnapshot ?? summary.okladSnapshot ?? profile.oklad);
@@ -71,8 +73,9 @@ export async function buildBudgetSalary(rows, today, branch, loadCalendar = getP
   };
   const payments = [];
   for (const { year, month } of salaryMonths(today)) {
-    const payload = payloads.get(key(year, month));
-    const fallback = payload ? calculateBudgetPayments({ ...payload, ...await marksFor(new Date(year, month, 1)), year, month }, { ...profile, branch }) : null;
+    const rawPayload = payloads.get(key(year, month));
+    const payload = await hydrateDatedPay(rawPayload, year, month, loadCalendar);
+    const fallback = payload ? calculateBudgetPayments({ ...payload, ...(hasDatedPay(payload) ? {} : await marksFor(new Date(year, month, 1))), year, month }, { ...profile, branch }) : null;
     for (const [field, offset, payday] of [["advance", 0, 25], ["remaining", 1, 10]]) {
       const raw = new Date(year, month + offset, payday);
       payments.push({

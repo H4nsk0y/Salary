@@ -9,6 +9,7 @@ import { alertDialog, confirmDialog } from "./modal.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
 import { POSITION_OPTIONS, BRANCH_OPTIONS } from "./features/employeeProfileOptions.js";
 import { getWeeklyHoursByProfile, normalizeWeeklyHours } from './features/timesheetValues.js';
+import { createOwnerEmployeeTransfer } from './features/ownerEmployeeTransfer.js';
 
 const MONTH_NAMES = [
   "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -140,6 +141,7 @@ function fillSelect(select, options) {
 
 function accountErrorMessage(error) {
   const message = String(error?.message || "");
+  if (message.includes('USE_DATED_TRANSFER')) return 'У сотрудника есть условия оплаты по датам. Для смены должности, филиала, нормы или оклада используйте «Перевести с даты».';
   if (message.includes("NO_SESSION")) return "Сессия истекла. Войдите заново.";
   if (message.includes("ACCESS_DENIED")) return "Недостаточно прав для этого действия.";
   if (message.includes("SELF_ACTION_DENIED")) return "Нельзя выполнить это действие со своей текущей учётной записью.";
@@ -200,6 +202,7 @@ export function setupOwnerUserControl({
   const auditLogBtn = byId("auditLogBtn");
 
   if (!drawer) return { openUser() {}, openAudit() {} };
+  const transfers = createOwnerEmployeeTransfer({ getDepartments, refreshed: refreshCurrentUser });
 
   fillSelect(positionSelect, POSITION_OPTIONS);
   fillSelect(branchSelect, BRANCH_OPTIONS);
@@ -663,6 +666,7 @@ export function setupOwnerUserControl({
   }
 
   function closeDrawer() {
+    void transfers.open(null);
     positionRequest++;
     drawer.classList.add("hidden");
     drawer.setAttribute("aria-hidden", "true");
@@ -684,6 +688,7 @@ export function setupOwnerUserControl({
     switchTab(initialTab);
     openDrawer();
     void refreshPositionOptions(row.user_id);
+    void transfers.open(row);
   }
 
   function openAudit() {

@@ -12,6 +12,9 @@ function clamp(value, min, max) {
 
 export function getMonthlyForecastRates(payload, profile = {}, calendarNorm = 0) {
   const c = payload?.paySummary?.calculated ?? payload?.paySummary ?? {};
+  if (payload?.payPeriods?.length && Number(c.baseHourlyGross) > 0) {
+    return { baseHourlyGross: Number(c.baseHourlyGross), taxRate: clamp(finite(c.taxRate, DEFAULT_TAX_RATE), 0, 1), rateSource: 'dated-periods' };
+  }
   const s = payload?.moneySnapshot ?? {};
   const positive = value => Math.max(0, finite(value));
   const fromSnapshot = positive(s.effectiveOkladSnapshot) || positive(s.okladSnapshot) * (1 + positive(s.hazardRateSnapshot));

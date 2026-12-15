@@ -28,7 +28,10 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(motivationBytes <= 16_000, `motivation JavaScript grew to ${motivationBytes} bytes`);
   assert.ok(scriptBytes("js/features/checklistHandover.js") <= 9_000, "handover UI exceeded 9 KB");
   // Another 12 KB covers checklist handover UI, RPC wrappers and deadline refresh.
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  // Dated salary periods and owner-only transfer controls share the existing calculator.
+  assert.ok(scriptBytes("js/features/datedPay.js") <= 10_000, "dated pay calculator exceeded 10 KB");
+  assert.ok(scriptBytes("js/features/ownerEmployeeTransfer.js") <= 10_000, "transfer UI exceeded 10 KB");
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {

@@ -1,5 +1,6 @@
 import { computeSalary, normalizeTaxRate } from '../calc.js';
 import { getBaseDayHoursByProfile, normalizeNormSnapshot } from './timesheetValues.js';
+import { hasDatedPay, datedPayPortion } from './datedPay.js';
 
 const HOUR = 3600000;
 const moscowDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -24,6 +25,10 @@ function cell(rows, date) {
 function portionNet(part, dayHours, nightHours, profile) {
   if (!part || part.absent) return null;
   const { payload, year, month, index } = part;
+  if (hasDatedPay(payload)) {
+    const portion = datedPayPortion({ ...payload, year, month }, index, dayHours, nightHours, normalizeTaxRate(profile.tax_rate));
+    return portion ? portion.net * (portion.holiday ? 2 : 1) : null;
+  }
   const summary = payload.paySummary?.calculated ?? payload.paySummary ?? {};
   const snapshot = payload.moneySnapshot ?? {};
   const base = Number(snapshot.okladSnapshot ?? summary.okladSnapshot ?? profile.oklad);

@@ -6,6 +6,29 @@ export async function ownerPagePerformance() {
   return data ?? [];
 }
 
+export async function ownerListEmployeeTransfers(userId) {
+  const { data, error } = await supabase.rpc('owner_list_employee_transfers', { p_user_id: userId });
+  if (error) throw error;
+  return data ?? [];
+}
+export async function ownerEmployeeTransferOptions() {
+  const { data, error } = await supabase.rpc('owner_employee_transfer_options');
+  if (error) throw error;
+  return data;
+}
+export async function ownerScheduleEmployeeTransfer(userId, terms) {
+  const { data, error } = await supabase.rpc('owner_schedule_employee_transfer', {
+    p_user_id: userId, p_effective_on: terms.date, p_department_key: terms.department,
+    p_position: terms.position, p_branch: terms.branch, p_oklad: terms.oklad, p_weekly_hours: terms.weeklyHours,
+  });
+  if (error) throw error;
+  return data;
+}
+export async function ownerCancelEmployeeTransfer(id) {
+  const { error } = await supabase.rpc('owner_cancel_employee_transfer', { p_id: id });
+  if (error) throw error;
+}
+
 export async function reportPagePerformance(batch) {
   await requireUserId();
   const { error } = await supabase.rpc("report_page_performance", batch);
@@ -615,7 +638,14 @@ async function loadTimesheetPayload(userId, normalized) {
       throw error;
     }
 
-    return data?.payload ?? null;
+    const payload = data?.payload ?? null;
+    const profile = await getMyProfile();
+    if (!profile?.has_salary_periods) return payload;
+    const { data: periods, error: periodsError } = await supabase.rpc('get_my_timesheet_pay_periods', {
+      p_year: normalized.year, p_month: normalized.month,
+    });
+    if (periodsError) throw periodsError;
+    return periods?.length ? { ...payload, year: normalized.year, month: normalized.month, payPeriods: periods } : payload;
   });
 }
 

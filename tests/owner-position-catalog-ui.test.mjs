@@ -10,6 +10,9 @@ test('owner profile editor reads the live full position catalog and never clears
   const base = process.env.BUDGET_BASE_URL;
   const html = (await readFile(new URL('../owner-users.html', import.meta.url), 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
   const mock = `
+    export async function ownerEmployeeTransferOptions(){return {positions:[]}}
+    export async function ownerListEmployeeTransfers(){return []}
+    export async function ownerScheduleEmployeeTransfer(){} export async function ownerCancelEmployeeTransfer(){}
     export async function getProfilePositionOptions(userId = null) {
       window.fixture.calls.push(userId);
       if(window.fixture.fail) throw new Error('test network error');

@@ -4,6 +4,8 @@ function normalizedMessage(row) {
 
 export function readableClientError(value) {
   const message = String(value?.message || value || "");
+  if (message.includes('TRANSFER_PERIOD_ACCESS_DENIED')) return 'Нельзя менять смены за период работы сотрудника в другом отделе. Обратитесь к владельцу сайта.';
+  if (message.includes('USE_DATED_TRANSFER')) return 'У сотрудника есть перевод с датой. Меняйте условия через «Перевести с даты» в карточке сотрудника у владельца сайта.';
   if (/failed to fetch|networkerror|load failed|timeout|timed out|ERR_CONNECTION/i.test(message)) {
     return "Не удалось получить ответ от сервера. Проверьте интернет и VPN. Несохранённые изменения остаются на экране; повторите действие после восстановления связи.";
   }

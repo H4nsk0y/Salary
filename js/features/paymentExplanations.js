@@ -27,6 +27,10 @@ export function explainPayment(id, context = {}) {
   };
   const entry = descriptions[id];
   if (!entry) return null;
+  if (c?.payPeriods?.length && !['vacationPayEstimate', 'paymentCountdownValue'].includes(id)) {
+    return { title: entry[0], message: 'В этом месяце условия оплаты заданы по датам. Каждый период рассчитывается отдельно по своей ставке, затем суммы складываются. Премия, ночные и праздники относятся к часам соответствующего периода.',
+      detail: c.payPeriods.map(p => `${p.from} — ${p.through}: оклад ${rub(p.oklad)}, вредность ${number(p.hazardRate * 100)}%, ${number(p.workedHours)} ч, расчётно на руки ${rub(p.net)}.`).join('\n') + `\nЗа месяц: ${rub(c.net)}; аванс: ${rub(c.advance)}; остаток: ${rub(c.remaining)}. Подтверждённые фактические выплаты имеют приоритет.` };
+  }
   let detail = "";
   if (c) {
     const oklad = c.effectiveOkladSnapshot;

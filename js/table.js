@@ -3,6 +3,7 @@ import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, com
 import { requireSession } from "./auth.js";
 import { beginPageTiming } from "./performanceTelemetry.js";
 import { paymentCountdown, moscowDay } from "./features/paymentTime.js";
+import { hasDatedPay, hydrateDatedPay, calculateDatedPay, datedDayNorm } from './features/datedPay.js';
 import { hasRecordedPaidLeavePayment, syncPaidLeavePaymentControls, bindNoPaidLeavePayment } from "./features/paidLeavePayments.js";
 import { readableClientError } from "./clientErrorInsights.js";
 import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
@@ -683,6 +684,7 @@ function cloneActualSummary(actual) {
 function cloneCalculatedSummary(calculated) {
   if (!calculated || typeof calculated !== "object") return null;
   return {
+    ...(Array.isArray(calculated.payPeriods) ? { payPeriods: calculated.payPeriods, baseHourlyGross: calculated.baseHourlyGross } : {}),
     taxRate: normalizeTaxRate(calculated.taxRate),
     net: normalizeMoneyNumber(calculated.net),
     tax: normalizeMoneyNumber(calculated.tax),
@@ -1230,7 +1232,13 @@ function sumRange(arr, startIdx, endIdxInclusive) {
   return s;
 }
 
+function currentDatedNorm(index) {
+  return datedDayNorm({ ...currentLoadedPayload, isHoliday, isTransferredOff, isShortDay,
+    sharedMarksSource: personalSharedMarksChanged ? 'personal' : currentLoadedPayload.sharedMarksSource }, index) ?? 0;
+}
+
 function calendarNormHours() {
+  if (hasDatedPay(currentLoadedPayload)) return Array.from({ length: daysInMonth }, (_, i) => currentDatedNorm(i)).reduce((a, b) => a + b, 0);
   let weekdays = 0;
   let holidayWeekdays = 0;
   let transferredWeekdays = 0;
@@ -1254,6 +1262,7 @@ function calendarNormHours() {
 }
 
 function normHoursForDay(index, baseDayHours = BASE_DAY_HOURS) {
+  if (hasDatedPay(currentLoadedPayload)) return currentDatedNorm(index);
   if (isWeekendByIndex(year, month, index)) return 0;
   if (isHoliday[index] || isTransferredOff[index]) return 0;
   return Math.max(0, baseDayHours - (isShortDay[index] ? SHORT_DAY_REDUCTION_HOURS : 0));
@@ -1977,13 +1986,15 @@ const displayTax =
   }
 
   if (Number.isFinite(calculated?.hourRateNet)) {
-    animateNumber(hourRateNetEl, calculated.hourRateNet, (v) => formatRub(v, 0), 360);
+    if (calculated.payPeriods?.length > 1) setTextValue(hourRateNetEl, 'По периодам');
+    else animateNumber(hourRateNetEl, calculated.hourRateNet, (v) => formatRub(v, 0), 360);
   } else {
     setTextValue(hourRateNetEl, "—");
   }
 
   if (Number.isFinite(calculated?.nightHourNet)) {
-    animateNumber(nightHourNetEl, calculated.nightHourNet, (v) => formatRub(v, 0), 360);
+    if (calculated.payPeriods?.length > 1) setTextValue(nightHourNetEl, 'По периодам');
+    else animateNumber(nightHourNetEl, calculated.nightHourNet, (v) => formatRub(v, 0), 360);
   } else {
     setTextValue(nightHourNetEl, "—");
   }
@@ -2652,6 +2663,18 @@ function recalcAll() {
     holidayExtraGross,
   });
 
+  if (hasDatedPay(currentLoadedPayload)) {
+    calculated = calculateDatedPay({ ...currentLoadedPayload, year, month, dayHours, nightHours, leaveType, isHoliday, isTransferredOff, isShortDay,
+      sharedMarksSource: personalSharedMarksChanged ? 'personal' : currentLoadedPayload.sharedMarksSource }, moneyProfile);
+    if (!calculated) {
+      setError('Не удалось рассчитать условия оплаты по датам. Проверьте перевод сотрудника.');
+      currentPaySummary.calculated = null;
+      currentPaySummary.status = computeCurrentPaySummaryStatus();
+      renderMoneyUi(null); renderMonthStatusUi(); renderActualHintUi(); renderPayWarnings(null);
+      return;
+    }
+    if (normHint) normHint.textContent = calculated.payPeriods.map(p => `${p.from.slice(8)}–${p.through.slice(8)}: ${formatRub(p.oklad, 0)}${p.hazardRate ? ` + ${p.hazardRate * 100}%` : ''}`).join(' · ');
+  }
   currentPaySummary.calculated = calculated;
   currentPaySummary.status = computeCurrentPaySummaryStatus();
 
@@ -2686,6 +2709,7 @@ function currentPayload() {
     shiftComments,
     normSnapshot: createNormSnapshot(currentNormProfile(), BASE_DAY_HOURS),
     moneySnapshot: normalizeMoneySnapshot(currentMoneySnapshot),
+    ...(hasDatedPay(currentLoadedPayload) ? { payPeriods: currentLoadedPayload.payPeriods } : {}),
     paySummary: {
       calculated: cloneCalculatedSummary(currentPaySummary.calculated),
       actual: cloneActualSummary(currentPaySummary.actual),
@@ -3428,6 +3452,8 @@ function buildTableForMonth() {
 }
 
 function applyMonthMoneyContext(payload) {
+  if (okladInput) okladInput.readOnly = hasDatedPay(payload);
+  if (useProfileOkladBtn) useProfileOkladBtn.disabled = hasDatedPay(payload);
   currentMoneySnapshot = resolveMoneySnapshotFromPayload(payload);
 
   if (currentMoneySnapshot?.okladSnapshot > 0) {
@@ -3636,7 +3662,7 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
   setSaveStatus("Загружаю…", "busy");
   try {
     await draftSeedReady;
-    const [payload, previousRows, productionCalendar] = await Promise.all([
+    let [payload, previousRows, productionCalendar] = await Promise.all([
       isDraftMode && draftSeed?.year === targetYear && draftSeed?.month === targetMonth
         ? Promise.resolve(structuredClone(draftSeed.payload))
         : loadTimesheet(targetYear, targetMonth),
@@ -3645,6 +3671,7 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
     ]);
     finishDataTiming();
     finishRenderTiming = beginPageTiming("render");
+    payload = await hydrateDatedPay(payload, targetYear, targetMonth);
     year = targetYear;
     month = targetMonth;
     buildTableForMonth();
@@ -3656,7 +3683,7 @@ async function loadCurrentMonthFromDb(targetYear = year, targetMonth = month) {
       draftSeed = null;
     }
     productionCalendarVersion = productionCalendar?.version ?? null;
-    if (shouldApplyProductionCalendar(payload, productionCalendar)) {
+    if (!hasDatedPay(payload) && shouldApplyProductionCalendar(payload, productionCalendar)) {
       isHoliday = productionCalendar.isHoliday.map(Boolean);
       isTransferredOff = productionCalendar.isTransferredOff.map(Boolean);
       isShortDay = productionCalendar.isShortDay.map(Boolean);

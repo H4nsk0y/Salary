@@ -1,4 +1,5 @@
 import { buildMotivationShifts, motivationAmount, motivationDate, motivationState } from './shiftMotivation.js';
+import { hydrateDatedPay } from './datedPay.js';
 
 export function createMotivationScreen(root) {
   const amount = root.querySelector('[data-motivation-amount]');
@@ -115,7 +116,7 @@ export function createMotivationScreen(root) {
         const payload = await loadTimesheet(y, m);
         if (!payload) continue;
         const calendar = await getProductionCalendarMonth(y, m, { branch: profile.branch });
-        rows.push({ year: y, month: m, payload: shouldApplyProductionCalendar(payload, calendar) ? { ...payload, ...calendar } : payload });
+        rows.push({ year: y, month: m, payload: await hydrateDatedPay(shouldApplyProductionCalendar(payload, calendar) ? { ...payload, ...calendar } : payload, y, m) });
       }
       if (userId !== expected) return;
       shifts = buildMotivationShifts(rows, profile); loaded = true; loadedDay = motivationDate(); previousState = '';

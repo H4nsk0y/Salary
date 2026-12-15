@@ -18,7 +18,7 @@ import {
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { confirmDialog } from "./modal.js";
-import { setupOwnerUserControl } from "./ownerUserControl.js?v=20261202-2";
+import { setupOwnerUserControl } from "./ownerUserControl.js?v=20261215-1";
 import { setUiStatus } from "./uiStatus.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
 

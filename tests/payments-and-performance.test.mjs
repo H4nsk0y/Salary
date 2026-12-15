@@ -35,7 +35,7 @@ test("personal countdown uses the budget's 13:00 Moscow target, including payday
 
 test("January 120 calendar hours minus five sick weekdays gives 80 individual and +40 worked overtime", async () => {
   const source = await read("js/profile.js");
-  const context = vm.createContext({ resolveBaseDayHoursForPayload: () => 8, normalizeLeaveTypeLegacy: x => x,
+  const context = vm.createContext({ hasDatedPay: () => false, resolveBaseDayHoursForPayload: () => 8, normalizeLeaveTypeLegacy: x => x,
     SHORT_DAY_REDUCTION_HOURS: 1, DISMISSED_LEAVE_TYPE: "dismissed" });
   for (const name of ["safeNum", "sum", "isWeekendByIndex", "getPayloadNormHoursForDay", "computeMonthOvertimeSigned"]) vm.runInContext(fn(source, name), context);
   const payload = { year: 2026, month: 0, isHoliday: Array.from({ length: 31 }, (_, i) => i < 9),

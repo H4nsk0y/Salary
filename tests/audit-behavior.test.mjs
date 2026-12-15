@@ -241,6 +241,7 @@ test("saved pages load cached dependencies immediately even when the network app
 test("personal month norm is recomputed from dates and saved day marks", async () => {
   const context = vm.createContext({
     year: 2026, month: 6, daysInMonth: 31, BASE_DAY_HOURS: 8, SHORT_DAY_REDUCTION_HOURS: 1,
+    hasDatedPay: () => false, currentLoadedPayload: null,
     isHoliday: [], isTransferredOff: [], isShortDay: [],
     isWeekendByIndex: (y, m, i) => [0, 6].includes(new Date(y, m, i + 1).getDay()),
   });

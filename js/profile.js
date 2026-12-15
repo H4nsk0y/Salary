@@ -3,6 +3,7 @@
 // =========================
 import { requireSession, signOut } from "./auth.js";
 import { readableClientError } from "./clientErrorInsights.js";
+import { hasDatedPay, hydrateDatedPay, calculateDatedPay } from './features/datedPay.js';
 import {
   getMyProfile,
   updateMyProfile,
@@ -1063,6 +1064,11 @@ function resolveMoneySummaryFromPayload(payload, profile) {
     };
   }
 
+  if (hasDatedPay(payload)) {
+    const dated = calculateDatedPay(payload, profile);
+    return { net: dated?.net ?? 0, tax: dated?.tax ?? 0 };
+  }
+
   if (Number.isFinite(Number(calculated?.net)) || Number.isFinite(Number(calculated?.tax))) {
     return {
       net: Number.isFinite(Number(calculated?.net)) ? Number(calculated.net) : 0,
@@ -1142,6 +1148,10 @@ function resolveMoneySummaryFromPayload(payload, profile) {
 
 function computeMonthOvertimeSigned(payload) {
   if (!payload || typeof payload !== "object") return 0;
+  if (hasDatedPay(payload)) {
+    const dated = calculateDatedPay(payload, currentProfile);
+    return dated ? dated.workedHours - dated.personalNorm : 0;
+  }
 
   const y = safeNum(payload.year);
   const m = safeNum(payload.month);
@@ -2243,12 +2253,19 @@ async function refreshTimesheets() {
   if (revision !== timesheetsLoadRevision) return false;
   if (currentProfile?.branch === CHATEAU_ALVISA_BRANCH && y === 2026) {
     rows = await Promise.all(rows.map(async (row) => {
-      if (!row?.payload || !Number.isInteger(row.month)) return row;
+      if (!row?.payload || !Number.isInteger(row.month) || hasDatedPay(row.payload)) return row;
       const calendar = await getProductionCalendarMonth(y, row.month, { branch: currentProfile.branch });
       return { ...row, payload: mergeProductionCalendarDefaults(row.payload, calendar) };
     }));
     if (revision !== timesheetsLoadRevision) return false;
   }
+  rows = await Promise.all(rows.map(async row => {
+    if (!hasDatedPay(row.payload)) return row;
+    const payload = await hydrateDatedPay(row.payload, row.year, row.month);
+    const calculated = calculateDatedPay(payload, currentProfile);
+    return { ...row, payload: { ...payload, paySummary: { ...payload.paySummary, calculated } } };
+  }));
+  if (revision !== timesheetsLoadRevision) return false;
   loadedYear = y;
   const startedRows = rows.filter((row) => isTimesheetMonthStarted(row?.year, row?.month));
 
