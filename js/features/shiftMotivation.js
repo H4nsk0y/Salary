@@ -10,6 +10,14 @@ export function motivationDate(now = Date.now()) {
 }
 const instant = (date, hour) => Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00+03:00`);
 
+function dayShiftClockHours(paidHours) {
+  // Match the standard schedules in docs/SHIFT_HANDOVER.md. The timesheet
+  // stores paid hours; the countdown spans the scheduled window, including breaks.
+  if ([7, 7.2, 8].includes(paidHours)) return 9; // 08:00–17:00
+  if ([10, 11].includes(paidHours)) return 12; // 08:00–20:00
+  return Math.min(paidHours, 12); // No known break schedule for custom hours.
+}
+
 function cell(rows, date) {
   const [year, month, day] = date.split('-').map(Number);
   const payload = rows.find(row => row.year === year && row.month === month - 1)?.payload;
@@ -62,7 +70,7 @@ export function buildMotivationShifts(rows, profile = {}) {
       if (!part || part.absent || !(part.d + part.n > 0)) continue;
       let kind, start, end, hours, total;
       if (part.n === 0) {
-        kind = 'day'; start = instant(date, 8); end = instant(date, 20);
+        kind = 'day'; start = instant(date, 8); end = start + dayShiftClockHours(part.d) * HOUR;
         hours = part.d; total = portionNet(part, part.d, 0, profile);
       } else if ((part.d === 2 && part.n === 2) || ([3, 4].includes(part.d) && part.n === 7)) {
         kind = 'night'; start = instant(date, 20); end = start + 12 * HOUR;

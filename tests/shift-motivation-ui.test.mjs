@@ -36,7 +36,7 @@ test('motivation opens through screensaver, handles nights, privacy, visibility 
       export async function getMyProfile(){return {user_id:'motivation-test',oklad:60000,tax_rate:.13,hide_money:window.fixture.protected};}
       export async function loadTimesheet(year,month){window.fixture.reads++;if(window.fixture.fail)throw new Error('test network unavailable');if(year!==2026||month!==10)return null;
         const p=Object.fromEntries(['dayHours','nightHours','leaveType','isHoliday','isTransferredOff','isShortDay'].map(k=>[k,Array(30).fill(0)]));
-        p.dayHours[22]=11;p.dayHours[23]=2;p.nightHours[23]=2;p.dayHours[24]=4;p.nightHours[24]=7;p.dayHours[25]=2;p.nightHours[25]=5;return p;}
+        p.dayHours[22]=11;p.dayHours[23]=2;p.nightHours[23]=2;p.dayHours[24]=4;p.nightHours[24]=7;p.dayHours[25]=2;p.nightHours[25]=5;p.dayHours[26]=8;return p;}
     ` });
     if (url.pathname === '/js/productionCalendar.js') return route.fulfill({ contentType: 'text/javascript', body: 'export async function getProductionCalendarMonth(){return {}};export function shouldApplyProductionCalendar(){return false;}' });
     return route.continue();
@@ -93,6 +93,15 @@ test('motivation opens through screensaver, handles nights, privacy, visibility 
     assert.notEqual(await amount(), '—');
     assert.equal(await page.locator('[data-motivation-detail]').textContent(), 'До конца смены · 04:00:00 (66%)');
     await page.setViewportSize({ width: 390, height: 844 });
+    await jump('2026-11-27T16:00:00');
+    await page.waitForFunction(() => document.querySelector('[data-motivation-detail]').textContent === 'До конца смены · 01:00:00 (88%)');
+    await jump('2026-11-27T17:00:00');
+    assert.equal(await page.locator('[data-motivation-title]').textContent(), 'Смена завершена');
+    const shortShiftTotal = await amount();
+    assert.match(shortShiftTotal, /3\s*355,71/);
+    await jump('2026-11-27T18:00:00');
+    assert.equal(await amount(), shortShiftTotal);
+
     await page.screenshot({ path: 'C:/Users/Hanskoy/AppData/Local/Temp/alvisa-motivation-mobile.png' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const bounds = await page.locator('.motivation-content').boundingBox();

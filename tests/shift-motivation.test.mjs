@@ -22,6 +22,26 @@ test('day shift: wait, start, half and fixed finish use 11 paid hours across 12 
   close(motivationState(shifts, at('2026-11-23T23:59:00')).amount, expected);
 });
 
+test('8 hours in the timesheet use the 08:00–17:00 schedule and pay only 8 hours', () => {
+  const shifts = buildMotivationShifts([put(month(), 23, 8)], profile);
+  const expected = computeSalary({ oklad: 60000, normHours: 168, workedHours: 8, nightHours: 0, taxRate: .13 }).result.net;
+  assert.equal(shifts[0].hours, 8);
+  assert.equal(shifts[0].start, at('2026-11-23T08:00:00'));
+  assert.equal(shifts[0].end, at('2026-11-23T17:00:00'));
+  close(motivationState(shifts, at('2026-11-23T12:30:00')).amount, expected / 2);
+  assert.equal(motivationState(shifts, at('2026-11-23T16:59:59')).status, 'active');
+  assert.equal(motivationState(shifts, at('2026-11-23T17:00:00')).status, 'finished');
+  close(motivationState(shifts, at('2026-11-23T18:00:00')).amount, expected);
+});
+
+test('other standard and fractional day shifts use their configured or recorded duration', () => {
+  for (const [paid, end] of [[7, '17:00'], ['7,2', '17:00'], [10, '20:00'], ['6,5', '14:30']]) {
+    const [shift] = buildMotivationShifts([put(month(), 23, paid)], profile);
+    assert.equal(shift.hours, Number(String(paid).replace(',', '.')));
+    assert.equal(shift.end, at(`2026-11-23T${end}:00`));
+  }
+});
+
 test('night crosses midnight without reset; next night starts independently', () => {
   const row = put(put(put(month(), 23, 2, 2), 24, 4, 7), 25, 2, 5);
   const shifts = buildMotivationShifts([row], profile);
