@@ -1,0 +1,35 @@
+.award-reveal { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:100vh; max-height:100dvh; margin:0; padding:0; border:0; outline:0; box-sizing:border-box; background:#0b0d0f; color:#f1eee8; overflow:hidden; overscroll-behavior:none; }
+.award-reveal::backdrop { background:#0b0d0f; }
+.award-reveal-background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.17; }
+.award-reveal-content { position:relative; z-index:7; width:min(1100px,calc(100% - 48px)); height:100%; min-height:0; margin:auto; padding:90px 0 64px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; opacity:0; transform:translateY(25px); transition:opacity 1.2s ease,transform 1.2s ease; }
+.award-reveal-period { font-size:15px; color:#dfc48d; text-transform:uppercase; margin:0 0 20px; }
+.award-reveal-title { font:400 44px/1.2 Anticva,Georgia,serif; margin:0 0 36px; }
+.award-winners { display:flex; justify-content:center; flex-wrap:wrap; width:100%; gap:40px; }
+.award-winner { flex:1 1 300px; min-width:0; max-width:900px; }
+.award-winner-name { font:400 64px/1.15 Anticva,Georgia,serif; margin:0; overflow-wrap:anywhere; text-shadow:0 3px 30px #000; }
+.award-winner-department { font-size:17px; color:#dfc48d; margin:22px 0 0; }
+.award-winner-avatar { width:128px; height:128px; border:2px solid #c6a15b; border-radius:8px; object-fit:cover; margin:0 auto 28px; }
+.award-reveal-note { color:#b9c3c6; font-size:15px; margin:38px 0 0; }
+.award-reveal-status { color:#c6a15b; font-size:13px; }
+.award-intro { position:absolute; z-index:5; inset:0; display:grid; place-items:center; padding:24px; font:400 54px/1.2 Anticva,Georgia,serif; text-align:center; transition:opacity .8s ease,transform 1.2s ease; }
+.award-curtain { position:absolute; top:0; bottom:0; width:calc(50% + 1px); z-index:4; background:#731635; transition:transform 2.2s cubic-bezier(.16,1,.3,1); border:0; }
+.award-curtain-left { left:0; }.award-curtain-right { right:0; }
+.award-close { position:fixed; z-index:8; top:calc(18px + env(safe-area-inset-top,0px)); right:calc(18px + env(safe-area-inset-right,0px)); min-height:44px; padding:8px 16px; border:1px solid #c6a15b; border-radius:6px; background:#15191d; color:#f1eee8; font:600 13px Inter,system-ui,sans-serif; cursor:pointer; }
+.award-confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:6; }
+.award-reveal[data-phase="1"] .award-intro { transform:scale(1.05); color:#dfc48d; }
+.award-reveal:is([data-phase="2"],[data-phase="3"]) .award-intro { opacity:0; transform:scale(1.12); pointer-events:none; }
+.award-reveal:is([data-phase="2"],[data-phase="3"]) .award-curtain-left { transform:translateX(-102%); }
+.award-reveal:is([data-phase="2"],[data-phase="3"]) .award-curtain-right { transform:translateX(102%); }
+.award-reveal[data-phase="3"] .award-reveal-content { opacity:1; transform:none; }
+.award-monthly .award-reveal-content { height:100dvh; min-height:100dvh; display:block; padding:90px 0 30px; opacity:1; transform:none; transition:none; }
+.award-monthly .award-reveal-title { font-size:30px; margin-bottom:0; }
+.award-monthly .award-reveal-period { margin-bottom:12px; }
+.award-monthly .award-winners { position:absolute; top:50%; transform:translateY(-50%); max-height:34dvh; overflow:auto; padding:12px 0; }
+.award-monthly .award-winner-avatar,.award-monthly .award-reveal-note { display:none; }
+.award-monthly .award-reveal-status { position:absolute; bottom:8px; width:100%; margin:0; }
+.award-monthly-messages { position:absolute; bottom:calc(32px + env(safe-area-inset-bottom,0px)); width:100%; max-height:24dvh; overflow:auto; margin:0; padding:8px 12px; }
+.award-monthly-message { margin:0 auto; max-width:860px; color:#e7dbc0; font:400 20px/1.6 Inter,system-ui,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }
+.award-monthly-message-name { margin-top:10px; color:#a0a7ac; font-size:13px; }
+@media(max-width:700px) { .award-intro { font-size:34px; } .award-reveal-title { font-size:28px; } .award-winner-name { font-size:36px; } .award-winner { flex-basis:100%; } .award-winners { gap:28px; } .award-winner-department { font-size:14px; } .award-reveal-content { width:calc(100% - 32px); } }
+@media(max-width:700px) { .award-monthly .award-reveal-content { padding-top:86px; } .award-monthly .award-reveal-title { font-size:24px; } .award-monthly-message { font-size:16px; } }
+@media(prefers-reduced-motion:reduce) { .award-reveal * { transition:none!important; } }

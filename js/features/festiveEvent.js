@@ -3,6 +3,7 @@ import { mountFestiveHunt } from "./festiveHunt.js";
 import { isFestiveHuntSeason, FESTIVE_HUNT_START, FESTIVE_HUNT_END } from './festiveHuntModel.js';
 import { mountFestiveSleigh } from './festiveSleigh.js';
 import { chooseFestiveTrack, FESTIVE_TRACK_MODE } from './festivePlaylist.js';
+import { createAwardAudioFocus } from './awardAudioFocus.js';
 
 const MUSIC_KEY = "alvisa.festive2026.music";
 const POSITION_KEY = "alvisa.festive2026.position";
@@ -53,6 +54,7 @@ export function mountFestiveEvent() {
   let blocked = false;
   let disposed = false;
   let audio = null;
+  const awardAudioFocus = createAwardAudioFocus(() => audio);
   let activation = Math.max(0, Number(read(ACTIVATION_KEY)) || 0);
   let currentTrack = chooseFestiveTrack(Date.now(), activation);
   let frame = 0;
@@ -130,6 +132,7 @@ export function mountFestiveEvent() {
       audio.loop = true;
       audio.preload = "none";
       audio.volume = 0.25;
+      awardAudioFocus.apply();
       audio.addEventListener("loadedmetadata", () => {
         const stored = read(`${POSITION_KEY}.${track.id}`) ?? (track.id === 'festive-original' ? read(POSITION_KEY) : null);
         const position = Number(stored);
@@ -242,6 +245,7 @@ export function mountFestiveEvent() {
     disposeHunt?.();
     stopMusic(false);
     cancelAnimationFrame(frame);
+    awardAudioFocus.dispose();
     window.removeEventListener(CLAIM_EVENT, onClaim);
     window.removeEventListener("storage", onStorage);
     window.removeEventListener("resize", resize);

@@ -210,6 +210,11 @@
       animation: year-review-pulse 2.4s ease-in-out infinite;
     }
     .year-review-button[hidden] { display: none !important; }
+    .awards-home-link { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:0 0 24px; padding:22px 0; border-top:1px solid rgba(198,161,91,.38); border-bottom:1px solid rgba(198,161,91,.38); color:var(--porcelain); text-decoration:none; }
+    .awards-home-link strong { display:block; font-size:18px; }
+    .awards-home-link small { display:block; margin-top:6px; color:var(--muted); font-size:13px; }
+    .awards-home-link .button-arrow { flex:0 0 auto; color:var(--gold); }
+    .awards-home-link:hover strong { color:var(--gold); }
     .year-review-button::before { content:""; position:absolute; top:-80%; bottom:-80%; left:-35%; width:24%; background:rgba(255,255,255,.34); transform:rotate(18deg); animation:year-review-shine 3.1s ease-in-out infinite; }
     .year-review-button:hover { transform:translateY(-2px) scale(1.015); }
     .year-review-star { margin-right:8px; color:#ffe7a8; font-size:1rem; }
@@ -483,6 +488,10 @@
             <h2 class="display-font">Все важное рядом</h2>
           </div>
         </div>
+
+        <a href="awards.html" class="awards-home-link reveal">
+          <span><strong>Выбор команды</strong><small>Сотрудник месяца и года</small></span><span class="button-arrow" aria-hidden="true">→</span>
+        </a>
 
         <nav class="workspace-grid" aria-label="Основные разделы">
           <a href="table.html" class="workspace-link reveal" style="--accent: var(--wine-light)">

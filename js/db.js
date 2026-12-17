@@ -1,5 +1,23 @@
 import { supabase } from "./supabaseClient.js";
 
+export async function staffAwardsContext() {
+  const { data, error } = await supabase.rpc('staff_awards_context'); if (error) throw error; return data;
+}
+export async function staffAwardsCandidates() {
+  const { data, error } = await supabase.rpc('staff_awards_candidates'); if (error) throw error; return data ?? [];
+}
+export async function staffAwardsVote(kind, start, nominee, reason, requestId) {
+  const { data, error } = await supabase.rpc('staff_awards_vote_v2', { p_kind:kind,p_period_start:start,p_nominee_id:nominee,p_reason:reason,p_request_id:requestId });
+  if (error) throw error;
+  return data;
+}
+
+export async function staffAwardsMonthMessages(start) {
+  const { data, error } = await supabase.rpc('staff_awards_month_messages', { p_period_start:start });
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function ownerPagePerformance() {
   const { data, error } = await supabase.rpc("owner_page_performance", { p_days: 7 });
   if (error) throw error;

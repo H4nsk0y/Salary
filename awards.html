@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Выбор команды — ALVISA SALARY</title>
+  <meta name="theme-color" content="#0b0d0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'" />
+  <link rel="icon" href="./images/favicon-32.png?v=4" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles/tailwind.css?v=20260920-1" />
+  <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
+  <link rel="stylesheet" href="./styles/pages/awards.css?v=20261217-1" />
+  <link rel="stylesheet" href="./styles/pages/award-reveal.css?v=20261217-2" />
+  <link rel="stylesheet" href="./styles/pages/annual-award.css?v=20261217-3" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body data-awards-mode="live">
+  <div id="alvisaPageLoader" class="alvisa-page-loader" role="status" aria-live="polite" aria-label="Загрузка данных"></div>
+  <script src="./js/pageLoaderBoot.js?v=20261204-1"></script>
+  <div data-app-header></div>
+  <main class="awards-shell">
+    <header class="awards-heading">
+      <div><h1>Выбор команды</h1><p id="awardsPeriod"></p></div>
+      <button id="awardsRefresh" class="awards-button" type="button">Обновить</button>
+    </header>
+
+    <div class="awards-tabs" role="tablist" aria-label="Номинация">
+      <button id="tabMonth" role="tab" aria-selected="true" aria-controls="awardsPanel" data-kind="month" type="button">Сотрудник месяца</button>
+      <button id="tabYear" role="tab" aria-selected="false" aria-controls="awardsPanel" data-kind="year" type="button" tabindex="-1">Сотрудник года</button>
+    </div>
+    <div id="awardsError" class="awards-error" role="alert" hidden></div>
+    <p id="awardsStatus" class="awards-status" role="status" aria-live="polite">Загружаю…</p>
+    <div id="awardsPanel" role="tabpanel" aria-labelledby="tabMonth">
+      <p id="awardsPrivacy" class="awards-privacy">Имена голосующих скрыты. Новые обоснования победителя месяца будут показаны анонимно после подведения итогов.</p>
+      <div class="awards-layout">
+        <section aria-label="Сотрудники по отделам">
+          <label class="awards-search-label" for="awardsSearch">Найти сотрудника или отдел</label>
+          <input id="awardsSearch" type="search" class="awards-search" autocomplete="off" placeholder="Фамилия, имя или отдел" />
+          <div id="awardsCandidates"></div>
+        </section>
+        <aside class="awards-selection" id="awardsSelection">
+          <h2>Ваш выбор</h2>
+          <div id="awardsOwn"></div>
+          <form id="awardsVoteForm" novalidate>
+            <p id="awardsSelected">Выберите сотрудника</p>
+            <label for="awardsReason">Почему именно этот сотрудник?</label>
+            <textarea id="awardsReason" minlength="30" maxlength="2000" rows="6"></textarea>
+            <div class="awards-reason-meta"><span id="awardsReasonCount">0 / 30 минимум</span><span>До 2000 символов</span></div>
+            <p id="awardsRule" class="awards-status"></p>
+            <button id="awardsSubmit" class="awards-button awards-primary" type="submit" disabled>Отдать голос</button>
+          </form>
+        </aside>
+      </div>
+    </div>
+    <section id="awardsResult" class="awards-result" aria-label="Завершённое голосование"></section>
+  </main>
+  <div data-app-footer></div>
+  <script type="module" src="./js/nav.js?v=20261203-3"></script>
+  <script type="module" src="./js/awards.js?v=20261217-1"></script>
+</body>
+</html>

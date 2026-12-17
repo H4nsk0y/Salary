@@ -1,9 +1,11 @@
+import { createAwardAudioFocus } from './features/awardAudioFocus.js';
 const MUSIC_ENABLED_KEY = "alvisa.backgroundMusic.enabled.v1";
 const MUSIC_POSITION_KEY = "alvisa.backgroundMusic.position.v1";
 const MUSIC_EVENT = "alvisa:background-music-change";
 const TRACK_URL = new URL("../media/almost-here-160k.mp3", import.meta.url).href;
 
 let audio = null;
+const awardAudioFocus = createAwardAudioFocus(() => audio);
 let enabled = readEnabled();
 let resumeListenersInstalled = false;
 let lastPositionSaveAt = 0;
@@ -58,6 +60,7 @@ function ensureAudio() {
   audio.loop = true;
   audio.preload = "none";
   audio.volume = 0.65;
+  awardAudioFocus.apply();
   audio.addEventListener("loadedmetadata", () => {
     const savedPosition = readPosition();
     if (savedPosition > 0 && Number.isFinite(audio.duration) && savedPosition < audio.duration) {

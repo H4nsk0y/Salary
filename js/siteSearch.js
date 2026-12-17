@@ -18,6 +18,7 @@ const PUBLIC_SEARCH_ENTRIES = [
   { title: "Обновления", href: "updates.html", description: "Последние изменения ALVISA SALARY", keywords: "новости версии что нового журнал" },
   { title: "Поддержка", href: "support.html", description: "Связаться и поддержать проект", keywords: "помощь автор telegram телеграм идея" },
   { title: "Мои заявки", href: "my-ideas.html", description: "Предложения и ответы владельца", keywords: "предложить идею заявка ответ обратная связь" },
+  { title: "Выбор команды", href: "awards.html", description: "Сотрудник месяца и года", keywords: "голосовать голосование лучший работник сотрудник месяц год победитель" },
 ];
 
 const OWNER_SEARCH_ENTRIES = [

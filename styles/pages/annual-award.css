@@ -1,0 +1,63 @@
+.annual-award { background:#090c0e; }
+.annual-background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.2; transition:opacity 1.8s ease,transform 4s ease; }
+.annual-brand { position:absolute; z-index:4; top:calc(24px + env(safe-area-inset-top,0px)); left:28px; color:#d5b879; font:400 20px/1.2 Anticva,Georgia,serif; }
+.annual-canvas { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; }
+.annual-sequence { position:absolute; inset:0; z-index:3; text-align:center; pointer-events:none; }
+.annual-month-scene,.annual-department-scene,.annual-values-scene { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:90px 24px; opacity:0; transition:opacity .7s ease,transform 1.2s ease; }
+.annual-chapter-title { font:400 40px/1.3 Anticva,Georgia,serif; margin:0 0 42px; color:#f1eee8; }
+.annual-month-name { font:400 72px/1.2 Anticva,Georgia,serif; color:#dfc48d; min-height:90px; }
+.annual-month-scene { display:block; }
+.annual-month-scene .annual-chapter-title { position:absolute; top:19%; left:24px; right:24px; margin:0; }
+.annual-month-name { position:absolute; top:50%; left:24px; right:24px; transform:translateY(-50%); }
+.annual-month-scene .annual-month-rail { position:absolute; bottom:16%; left:50%; transform:translateX(-50%); margin:0; width:min(660px,calc(100% - 48px)); }
+.annual-month-rail { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; margin-top:42px; width:min(660px,100%); }
+.annual-month-rail span { border-top:2px solid #363b3e; padding-top:12px; color:#596268; font-size:12px; transition:color .2s,border-color .2s; }
+.annual-month-rail span[data-passed=true] { border-color:#c6a15b; color:#dfc48d; }
+.annual-departments { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:center; gap:26px 36px; width:min(1040px,100%); min-height:200px; }
+.annual-department { color:#909996; font-size:18px; line-height:1.5; overflow-wrap:anywhere; transition:color .6s ease,text-shadow .6s ease; }
+.annual-department { padding:8px; background:#090c0eb8; }
+.annual-department[data-active=true] { color:#f1d8a2; text-shadow:0 0 24px #d7b76b66; }
+.annual-value-word { font:400 64px/1.3 Anticva,Georgia,serif; color:#dfc48d; white-space:nowrap; max-width:100%; }
+.annual-assembly-caption,.annual-pause-caption { position:absolute; left:24px; right:24px; color:#dfc48d; font:400 28px/1.4 Anticva,Georgia,serif; opacity:0; transition:opacity .7s ease; }
+.annual-assembly-caption { top:calc(50% + 170px); }
+.annual-pause-caption { top:calc(50% + 170px); font-size:36px; transform:scale(calc(.92 + var(--energy,0)*.08)); }
+.annual-award[data-chapter=months] .annual-month-scene { opacity:1; }
+.annual-award[data-chapter=departments] .annual-department-scene { opacity:1; }
+.annual-award[data-chapter=values] .annual-values-scene { opacity:1; }
+.annual-award[data-chapter=assembly] .annual-department-scene { opacity:1; }
+.annual-award[data-chapter=assembly] .annual-department-scene .annual-chapter-title { opacity:0; transition:opacity .4s; }
+.annual-award[data-chapter=assembly] .annual-department { transform:translate(calc(var(--dx)*var(--assembly)),calc(var(--dy)*var(--assembly))) scale(calc(1 - var(--assembly)*.88)); opacity:calc(1 - var(--assembly)); transition:none; }
+.annual-award[data-chapter=assembly] .annual-assembly-caption { opacity:1; }
+.annual-award[data-chapter=rise] .annual-assembly-caption { opacity:1; }
+.annual-award[data-chapter=flight] .annual-assembly-caption { opacity:1; }
+.annual-award:is([data-chapter=flight],[data-chapter=rise],[data-chapter=anticipation]) :is(.annual-month-scene,.annual-department-scene,.annual-values-scene) { visibility:hidden; }
+.annual-award[data-chapter=anticipation] .annual-pause-caption { opacity:1; }
+.annual-award[data-chapter=anticipation] .annual-assembly-caption { visibility:hidden; }
+.annual-award:is([data-chapter=rise],[data-chapter=anticipation]) .annual-background { opacity:calc(.2 - var(--energy)*.14); }
+.annual-finale { position:absolute; z-index:4; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:82px 28px 98px; }
+.annual-final-year { margin:0 0 12px; color:#dfc48d; font-size:14px; }
+.annual-final-title { font:400 36px/1.25 Anticva,Georgia,serif; margin:0 0 28px; }
+.annual-winners { display:flex; flex-wrap:wrap; justify-content:center; gap:24px; width:min(1100px,100%); min-height:0; overflow:auto; }
+.annual-winner { flex:1 1 300px; min-width:0; max-width:860px; }
+.annual-avatar,.annual-monogram { width:128px; height:128px; border:1px solid #c6a15b; border-radius:8px; margin:0 auto 24px; }
+.annual-avatar { object-fit:cover; }
+.annual-monogram { display:grid; place-items:center; background:#731635; font:400 48px/1 Anticva,Georgia,serif; color:#f1eee8; }
+.annual-winner-name { font:400 64px/1.2 Anticva,Georgia,serif; margin:0; color:#f1eee8; overflow-wrap:anywhere; text-shadow:0 3px 20px #000; }
+.annual-winner-department { margin:18px 0 0; color:#dfc48d; font-size:16px; }
+.annual-thanks { color:#b5c3c4; font-size:14px; margin:28px 0 0; }
+.annual-award[data-chapter=winner] .annual-background { opacity:.3; transform:scale(1.035); }
+.annual-award[data-chapter=winner] .annual-sequence { visibility:hidden; }
+.annual-replay { position:absolute; z-index:5; bottom:calc(26px + env(safe-area-inset-bottom,0px)); left:50%; transform:translateX(-50%); min-height:42px; padding:10px 18px; border:1px solid #665436; border-radius:6px; background:#15191d; color:#dfc48d; font:600 13px Inter,system-ui,sans-serif; cursor:pointer; }
+.annual-audio-status { position:absolute; z-index:5; bottom:4px; left:20px; right:20px; text-align:center; color:#c6a15b; font-size:12px; }
+.annual-loading { position:absolute; z-index:7; inset:0; background:#090c0ef5; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:90px 24px; }
+.annual-loading .annual-chapter-title { margin-bottom:18px; }
+.annual-loading-text { max-width:480px; color:#b5c3c4; font:400 15px/1.6 Inter,system-ui,sans-serif; }
+.annual-start { padding:12px 24px; margin-top:16px; border:1px solid #a0375a; border-radius:6px; background:#731635; color:#f1eee8; font:600 14px/1.3 Inter,system-ui,sans-serif; cursor:pointer; }
+.annual-start:hover { background:#8b1c42; }
+.annual-start:focus-visible { outline:2px solid #dfc48d; outline-offset:4px; }
+.annual-award [hidden] { display:none!important; }
+@media(max-width:700px) { .annual-brand { left:16px; top:28px; font-size:15px; } .annual-chapter-title { font-size:26px; margin-bottom:30px; } .annual-month-name { font-size:48px; min-height:60px; } .annual-month-rail { grid-template-columns:repeat(6,minmax(0,1fr)); gap:16px; } .annual-departments { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; } .annual-department { font-size:14px; } .annual-assembly-caption { font-size:20px; top:calc(50% + 100px); } .annual-pause-caption { font-size:32px; } .annual-final-title { font-size:25px; margin-bottom:22px; } .annual-winner-name { font-size:36px; } .annual-avatar,.annual-monogram { width:90px; height:90px; margin-bottom:20px; } .annual-monogram { font-size:36px; } .annual-finale { padding-inline:16px; } .annual-winner { flex-basis:100%; } .annual-thanks { margin-top:22px; font-size:12px; } }
+@media(prefers-reduced-motion:reduce) { .annual-award * { animation:none!important; transition:none!important; } }
+@media(max-width:700px) { .annual-value-word { font-size:34px; } .annual-pause-caption { top:calc(50% + 100px); font-size:26px; } .annual-values-scene { padding-inline:16px; } }
+@media(max-height:550px) { .annual-values-scene { padding:68px 20px; } .annual-value-word { font-size:34px; } .annual-assembly-caption,.annual-pause-caption { top:calc(50% + 84px); font-size:22px; } }
+@media(max-height:550px) { .annual-month-scene,.annual-department-scene { padding:68px 20px; } .annual-chapter-title { font-size:24px; margin-bottom:18px; } .annual-month-name { font-size:40px; min-height:50px; } .annual-month-rail { margin-top:22px; } .annual-departments { gap:12px 20px; min-height:0; } .annual-department { font-size:13px; } .annual-finale { padding:66px 20px 70px; } .annual-avatar,.annual-monogram { display:none; } .annual-final-title { font-size:24px; margin-bottom:14px; } .annual-winner-name { font-size:30px; } .annual-winner-department { font-size:13px; margin-top:10px; } .annual-thanks { margin-top:16px; } .annual-replay { bottom:16px; } }
