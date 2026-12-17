@@ -18,11 +18,11 @@ function same(value, expected) {
   return Math.abs(positiveNumber(value) - expected) < .05;
 }
 
-function isNightRest(day, night) {
+export function isNightRest(day, night) {
   return (same(day, 1) || same(day, 2)) && same(night, 5);
 }
 
-function isNightStart(day, night) {
+export function isNightStart(day, night) {
   return (same(day, 2) && same(night, 2)) || ((same(day, 3) || same(day, 4)) && same(night, 7));
 }
 

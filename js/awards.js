@@ -12,9 +12,10 @@ const drafts={month:{selected:'',reason:'',requestId:''},year:{selected:'',reaso
 let kind='month',context=null,candidates=[],demo=null,busy=false,ready=false,revision=0,music=AWARD_REVEAL_MUSIC;
 let musicBlob='',cleanupReveal=null;
 let boundaryTimer=0,serverOffset=0;
+let personalReview=null,personalImport=null;
 const openedResults=new Set();
 const period=()=>context?.periods.find(p=>p.kind===kind);
-function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text;}
+function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text||kind==='review';}
 function saveDemo(){if(demo)try{localStorage.setItem('alvisa.awards.demo.v1',JSON.stringify(demo.state));}catch{}}
 function updateDraft(){const d=drafts[kind];d.reason=$('awardsReason').value;d.requestId='';updateSubmit();}
 function updateSubmit(){const p=period(),d=drafts[kind],count=[...normalizeAwardReason(d.reason)].length;
@@ -113,10 +114,24 @@ $('awardsVoteForm').addEventListener('submit',async e=>{
   }catch(e){error(awardError(e));}finally{busy=false;renderPeople();updateSubmit();}
 });
 $('awardsReason').addEventListener('input',updateDraft);$('awardsSearch').addEventListener('input',()=>{if(ready)renderPeople();});
-$('awardsRefresh').addEventListener('click',()=>{if(!busy)void load();});
-function selectTab(tab){if(busy)return;kind=tab.dataset.kind;if(ready)render();tab.focus();}
+$('awardsRefresh').addEventListener('click',()=>{if(!busy){if(kind==='review')personalReview?.refresh();else void load();}});
+function selectTab(tab){
+  if(busy)return;kind=tab.dataset.kind;const personal=kind==='review';
+  for(const id of ['awardsPanel','awardsResult','awardsPeriod','awardsStatus','awardsError'])$(id).hidden=personal||(id==='awardsError'&&!$(id).textContent);
+  $('personalYearPanel').hidden=!personal;
+  for(const button of document.querySelectorAll('[data-kind]')){const active=button===tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
+  personalReview?.setActive(personal);
+  if(personal&&!personalReview){
+    $('personalYearPanel').textContent='Загружаю итоги…';
+    personalImport??=import('./features/personalYearReview.js');
+    void personalImport.then(({createPersonalYearReview})=>{personalReview??=createPersonalYearReview($('personalYearPanel'));personalReview.setActive(kind==='review');})
+      .catch(()=>{personalImport=null;$('personalYearPanel').textContent='Не удалось загрузить итоги. Попробуйте открыть вкладку ещё раз.';});
+  }
+  if(!personal&&ready)render();
+  const url=new URL(location.href);if(personal)url.searchParams.set('tab','review');else url.searchParams.delete('tab');history.replaceState(null,'',url);tab.focus();
+}
 for(const tab of document.querySelectorAll('[data-kind]')){tab.addEventListener('click',()=>selectTab(tab));tab.addEventListener('keydown',e=>{
-  if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();selectTab($(e.key==='Home'?'tabMonth':e.key==='End'?'tabYear':kind==='month'?'tabYear':'tabMonth'));}
+  if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const tabs=[...document.querySelectorAll('[data-kind]')],index=tabs.indexOf(tab);selectTab(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);}
 });}
 async function init(){try{await requireSession();}catch{location.href=`login.html?next=${demoMode?'awards-lab.html':'awards.html'}`;return;}
   if(demoMode){const profile=await getMyProfile();if(profile?.role!=='owner'){location.href='awards.html';return;}
@@ -129,6 +144,7 @@ async function init(){try{await requireSession();}catch{location.href=`login.htm
     $('demoMusic').addEventListener('change',e=>{const file=e.target.files[0];if(musicBlob)URL.revokeObjectURL(musicBlob);musicBlob=file?URL.createObjectURL(file):'';music=musicBlob||AWARD_REVEAL_MUSIC;});
     window.addEventListener('pagehide',()=>{cleanupReveal?.();if(musicBlob)URL.revokeObjectURL(musicBlob);});
   }
+  if(new URL(location.href).searchParams.get('tab')==='review')selectTab($('tabMyYear'));
   await load();
 }
 void init().catch(e=>error(awardError(e)));

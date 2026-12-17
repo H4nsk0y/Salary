@@ -13,6 +13,8 @@ body { margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-directi
 .awards-tabs { display:flex; gap:24px; border-bottom:1px solid #303439; margin-top:24px; }
 .awards-tabs button { border:0; border-bottom:2px solid transparent; background:none; color:#a0a7ac; padding:14px 0; font:600 14px Inter,system-ui,sans-serif; cursor:pointer; }
 .awards-tabs button[aria-selected=true] { border-color:#c6a15b; color:#e4cc97; }
+.awards-tabs button { min-width:0; line-height:1.45; }
+@media(max-width:700px) { .awards-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px!important; } }
 .awards-status,.awards-privacy { color:#a0a7ac; font-size:13px; line-height:1.55; }
 .awards-error { color:#edb3c3; border:1px solid #963154; padding:14px; margin-top:20px; border-radius:6px; }
 .awards-layout { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:36px; align-items:start; margin:24px 0; }

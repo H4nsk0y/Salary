@@ -1,0 +1,28 @@
+.personal-year { padding:28px 0 12px; }
+.personal-year-heading { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.personal-year-heading h2 { font:400 30px/1.3 Anticva,Georgia,serif; margin:0 auto 0 0; }
+.personal-year-heading label { color:#a0a7ac; font-size:12px; }
+.personal-year-heading select { min-width:88px; color-scheme:dark; }
+.personal-year-heading option { background:#15191d; color:#f1eee8; }
+.personal-year-note { color:#a0a7ac; font-size:12px; line-height:1.7; max-width:900px; }
+.personal-year-hours { padding:30px 0 34px; border-bottom:1px solid #404548; }
+.personal-year-hours p { font-size:14px; color:#b3b9bd; line-height:1.7; margin:8px 0; }
+.personal-year-hours strong { display:block; font:400 68px/1.3 Anticva,Georgia,serif; color:#e4cc97; overflow-wrap:anywhere; }
+.personal-year-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 32px; }
+.personal-year-metric { min-width:0; padding:24px 0; border-bottom:1px solid #303439; }
+.personal-year-metric h3,.personal-year-money h3 { margin:0 0 12px; color:#b3b9bd; font:500 13px/1.5 Inter,system-ui,sans-serif; }
+.personal-year-value { display:block; font:600 26px/1.4 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.personal-year-metric p { font-size:12px; color:#a0a7ac; line-height:1.7; margin:10px 0 0; }
+.personal-year-extremes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; }
+.personal-year-extremes .personal-year-value { color:#dfc48d; }
+.personal-year-money { padding:26px 0; border-bottom:1px solid #303439; }
+.personal-year-money-heading { display:flex; align-items:center; gap:16px; }
+.personal-year-money-heading h3 { margin:0; }
+.personal-year-reveal { display:grid; place-items:center; width:42px; height:42px; padding:10px; }
+.personal-year-reveal svg { width:20px; height:20px; }
+.personal-year-money>.personal-year-value { font-size:34px; color:#e4cc97; margin-top:10px; }
+.personal-year-comparison { color:#c6a15b; font-size:13px; line-height:1.7; }
+.personal-year-warning { border-left:2px solid #c6a15b; padding:8px 14px; font-size:13px; line-height:1.7; color:#dfc48d; }
+@media(max-width:900px) { .personal-year-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; } }
+@media(max-width:500px) { .personal-year-heading h2 { width:100%; font-size:26px; } .personal-year-hours strong { font-size:48px; } .personal-year-grid,.personal-year-extremes { grid-template-columns:minmax(0,1fr); gap:0; } .personal-year-metric { padding:20px 0; } .personal-year-value { font-size:24px; } .personal-year-money>.personal-year-value { font-size:30px; } }
+@media(prefers-reduced-motion:no-preference) { .personal-year-content { animation:personal-year-enter .35s ease-out both; } @keyframes personal-year-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } } }
