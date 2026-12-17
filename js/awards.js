@@ -67,8 +67,8 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
         cleanupReveal=openAnnualAwardReveal(r,{music:music||ANNUAL_AWARD_MUSIC,departments:candidates.map(p=>p.department_name),loadMessages:()=>demo?Promise.resolve(demo.messages('year')):staffAwardsMessages('year',r.period_start)});
       }else{
         const {openAwardReveal}=await import('./features/awardReveal.js');cleanupReveal?.();
-        const monthlyMusic=demo?(await import('./features/monthlyAwardMusic.js')).MONTHLY_AWARD_MUSIC:'';
-        cleanupReveal=openAwardReveal(r,{music:demo?music||monthlyMusic:music,musicSync:Boolean(demo),loadMessages:()=>demo?Promise.resolve(demo.messages('month')):staffAwardsMessages('month',r.period_start)});
+        const {MONTHLY_AWARD_MUSIC}=await import('./features/monthlyAwardMusic.js');
+        cleanupReveal=openAwardReveal(r,{music:music||MONTHLY_AWARD_MUSIC,musicSync:true,loadMessages:()=>demo?Promise.resolve(demo.messages('month')):staffAwardsMessages('month',r.period_start)});
       }
       openedResults.add(`${r.kind}:${r.period_start}`);renderResult();
     }
