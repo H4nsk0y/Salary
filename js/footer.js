@@ -33,6 +33,10 @@ function injectFooterStyles() {
       line-height: 1.55;
     }
 
+    .app-footer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; }
+    button.app-footer-support { border:0; background:none; padding:0; font-family:inherit; cursor:pointer; }
+    .app-footer-support:focus-visible { outline:2px solid #c6a15b; outline-offset:4px; }
+
     .app-footer-support {
       display: inline-flex;
       min-height: 44px;
@@ -115,7 +119,20 @@ function createFooter() {
     </svg>
   `;
 
-  inner.append(note, support);
+  const actions = document.createElement('div');
+  actions.className = 'app-footer-actions';
+  const idea = document.createElement('button');
+  idea.type = 'button'; idea.className = 'app-footer-support'; idea.textContent = 'Предложить идею';
+  idea.addEventListener('click', async () => {
+    idea.disabled = true;
+    try { const { openIdeaDialog } = await import('./ideaDialog.js'); openIdeaDialog(); }
+    catch { location.href = 'my-ideas.html'; }
+    finally { idea.disabled = false; }
+  });
+  const mine = document.createElement('a');
+  mine.className = 'app-footer-support'; mine.href = 'my-ideas.html'; mine.textContent = 'Мои заявки';
+  actions.append(idea, mine, support);
+  inner.append(note, actions);
   footer.appendChild(inner);
   return footer;
 }

@@ -1537,6 +1537,29 @@ export async function ownerListProjectIdeas(status = null) {
   return Array.isArray(data) ? data : [];
 }
 
+export async function listMyProjectIdeas(beforeId = null) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('get_my_project_ideas', { p_before_id: beforeId, p_limit: 30 });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getMyProjectIdea(ideaId) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('get_my_project_idea', { p_idea_id: ideaId });
+  if (error) throw error;
+  return data;
+}
+
+export async function ownerReplyProjectIdea(ideaId, text, requestId) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('owner_reply_project_idea', {
+    p_idea_id: ideaId, p_reply_text: String(text ?? '').trim(), p_request_id: requestId,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function getProfilePositionOptions(userId = null) {
   await requireUserId();
   const { data, error } = await supabase.rpc("get_profile_position_options", { p_user_id: userId });

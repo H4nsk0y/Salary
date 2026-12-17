@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const read = path => readFile(new URL('../'+path,import.meta.url),'utf8');
+
+test('idea replies are owner-only, author-private, idempotent and preserve proposal/status history in Postgres', {skip:!process.env.PGLITE_MODULE}, async () => {
+  const { PGlite } = await import(process.env.PGLITE_MODULE), db = new PGlite();
+  const owner='00000000-0000-0000-0000-000000000001', author='00000000-0000-0000-0000-000000000002', stranger='00000000-0000-0000-0000-000000000003';
+  const as = async id => {await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);};
+  const scalar = async (sql,args=[]) => (await db.query(sql,args)).rows[0].data;
+  try {
+    await db.exec(`create role anon;create role authenticated;create schema auth;grant usage on schema auth to authenticated;
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      create table auth.users(id uuid primary key,email text);
+      create table profiles(user_id uuid primary key,display_name text,role text);
+      create table departments(key text primary key,name text);
+      create table department_members(user_id uuid,department_key text,created_at timestamptz default now());
+      create table department_position_proposals(idea_id bigint,department_key text,position_name text,approved_at timestamptz);
+      create table user_notifications(id bigint generated always as identity,user_id uuid,actor_user_id uuid,type text,title text,body text,url text,expires_at timestamptz);
+      create function is_owner() returns boolean language sql stable security definer set search_path=public,pg_temp as $$ select coalesce((select role='owner' from profiles where user_id=auth.uid()),false) $$;
+      insert into auth.users values('${owner}','owner@test'),('${author}','author@test'),('${stranger}','stranger@test');
+      insert into profiles values('${owner}','Овнер','owner'),('${author}','Автор','user'),('${stranger}','Другой','user');
+      insert into departments values('egais','ЕГАИС');`);
+    await db.exec(await read('supabase-sql/033_project_ideas.sql'));
+    const sql = await read('supabase-sql/091_project_idea_replies.sql');await db.exec(sql);await db.exec(sql);
+    await as(author);
+    const id = await scalar("select submit_project_idea('Пожалуйста, добавьте удобную кнопку') data");
+    await assert.rejects(db.exec("select * from project_idea_replies"),/permission denied/);
+    await assert.rejects(db.query("select owner_reply_project_idea($1,'Нельзя',$2)",[id,'10000000-0000-0000-0000-000000000001']),/ACCESS_DENIED/);
+    await assert.rejects(db.query('select _project_idea_replies_json($1)',[id]),/permission denied/);
+    await as(owner);
+    await assert.rejects(db.query("select owner_reply_project_idea($1,' ',$2)",[id,'10000000-0000-0000-0000-000000000001']),/INVALID_IDEA_REPLY/);
+    await assert.rejects(db.query("select owner_reply_project_idea($1,$2,$3)",[id,'x'.repeat(4001),'10000000-0000-0000-0000-000000000001']),/INVALID_IDEA_REPLY/);
+    const reply = [id,'Ответ <img src=x onerror=alert(1)>\nВторая строка','10000000-0000-0000-0000-000000000001'];
+    const send = () => scalar('select owner_reply_project_idea($1,$2,$3) data',reply);
+    const first = await send();assert.deepEqual(await send(),first);
+    await assert.rejects(db.query("select owner_reply_project_idea($1,'Другой текст',$2)",[id,reply[2]]),/REPLY_REQUEST_CONFLICT/);
+    const inbox = (await db.query('select * from owner_list_project_ideas_with_positions(null)')).rows[0].owner_list_project_ideas_with_positions;
+    assert.equal(inbox.status,'reviewed');assert.equal(inbox.replies[0].text,reply[1]);
+    await as(author);
+    const mine = (await db.query('select * from get_my_project_ideas()')).rows[0].get_my_project_ideas;
+    assert.equal(mine.id,id);assert.equal(mine.replies.length,1);assert.equal(mine.idea_text,'Пожалуйста, добавьте удобную кнопку');
+    assert.equal(mine.email,undefined);assert.equal(mine.user_id,undefined);
+    assert.deepEqual(await scalar('select get_my_project_idea($1) data',[id]),mine);
+    await as(stranger);
+    assert.equal((await db.query('select * from get_my_project_ideas()')).rows.length,0);
+    assert.equal(await scalar('select get_my_project_idea($1) data',[id]),null);
+    await assert.rejects(db.exec('select * from owner_list_project_ideas_with_positions(null)'),/ACCESS_DENIED/);
+    await db.exec('reset role');
+    assert.equal(await scalar('select count(*)::integer data from project_idea_replies'),1);
+    assert.equal(await scalar('select count(*)::integer data from user_notifications'),1);
+    const notice = await scalar('select to_jsonb(n) data from user_notifications n');
+    assert.equal(notice.user_id,author);assert.equal(notice.url,`my-ideas.html#idea-${id}`);assert.ok(!notice.body.includes('<img'));
+    await db.query("insert into project_ideas(user_id,idea_text,status) select $1,'Ещё одна длинная заявка','archived' from generate_series(1,35)",[author]);
+    await as(author);
+    const page = (await db.query('select * from get_my_project_ideas(null,30)')).rows;
+    assert.equal(page.length,30);
+    const next = (await db.query('select * from get_my_project_ideas($1,30)',[page.at(-1).get_my_project_ideas.id])).rows;
+    assert.equal(next.length,6);assert.ok(next.some(r=>r.get_my_project_ideas.id===id));
+    await as(owner);
+    const archived = page[0].get_my_project_ideas.id;
+    await db.query("select owner_reply_project_idea($1,'Ответ в архиве',$2)",[archived,'10000000-0000-0000-0000-000000000002']);
+    await db.exec('reset role');
+    assert.equal(await scalar('select status data from project_ideas where id=$1',[archived]),'archived');
+    await db.exec("select set_config('request.jwt.claim.sub','',false);set role authenticated");
+    await assert.rejects(db.exec('select * from get_my_project_ideas()'),/NO_SESSION/);
+    await assert.rejects(db.exec('select get_my_project_idea(1)'),/NO_SESSION/);
+    await db.exec('reset role;set role anon');
+    await assert.rejects(db.exec('select * from get_my_project_ideas()'),/permission denied/);
+  } finally {await db.close();}
+});
+
+test('feedback links are in the common footer; reply text is never interpolated into HTML', async () => {
+  const footer = await read('js/footer.js');
+  assert.match(footer,/actions\.append\(idea, mine, support\)/);
+  assert.match(footer,/await import\('\.\/ideaDialog.js'\)/);
+  assert.match(await read('js/features/ideaReplies.js'),/node\.textContent = String\(text\)/);
+  assert.doesNotMatch(await read('js/features/ideaReplies.js'),/innerHTML/);
+  const owner = await read('js/owner-ideas.js');
+  assert.match(owner,/replyDrafts/);assert.match(owner,/draft\.requestId/);
+  assert.match(await read('js/my-ideas.js'),/getMyProjectIdea\(id\)/);
+  assert.match(await read('styles/pages/ideas.css'),/min-width:0/);
+});
+
+test('my ideas keeps the footer below short content without fixing it over long lists', async () => {
+  const css = await read('styles/pages/ideas.css');
+  assert.match(css,/body\[data-desktop-workspace="my-ideas"\]\s*\{[^}]*display:flex;[^}]*flex-direction:column;[^}]*min-height:100dvh/);
+  assert.match(css,/> \.ideas-shell\s*\{\s*flex:1 0 auto;\s*margin:0 auto;/);
+  assert.match(css,/> \[data-app-footer\]\s*\{\s*flex:0 0 auto;/);
+  assert.doesNotMatch(css, /position:\s*fixed/);
+});

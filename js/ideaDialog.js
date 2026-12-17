@@ -9,7 +9,7 @@ function injectStyles() {
   style.id = STYLE_ID;
   style.textContent = `
     .idea-dialog-overlay{position:fixed;inset:0;z-index:320;display:grid;place-items:center;padding:18px;background:rgba(5,6,7,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-    .idea-dialog-overlay[hidden]{display:none!important}.idea-dialog{width:min(560px,100%);max-height:calc(100dvh - 36px);overflow:auto;border:1px solid rgba(241,238,232,.15);border-radius:9px;background:#15191d;color:#f1eee8;box-shadow:0 30px 100px rgba(0,0,0,.58);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    .idea-dialog-overlay[hidden]{display:none!important}.idea-message a{color:#dfc48d;text-decoration:underline;text-underline-offset:3px}.idea-dialog{width:min(560px,100%);max-height:calc(100dvh - 36px);overflow:auto;border:1px solid rgba(241,238,232,.15);border-radius:9px;background:#15191d;color:#f1eee8;box-shadow:0 30px 100px rgba(0,0,0,.58);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
     .idea-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px;border-bottom:1px solid rgba(241,238,232,.12)}.idea-dialog-title{margin:0;font-family:Anticva,Georgia,serif;font-size:1.8rem;font-weight:400;letter-spacing:0}.idea-dialog-close{width:34px;height:34px;border:1px solid rgba(241,238,232,.12);border-radius:6px;background:transparent;color:#92999f;font-size:1.15rem}.idea-dialog-close:hover{background:rgba(241,238,232,.06);color:#f1eee8}
     .idea-dialog-body{padding:22px}.idea-dialog-copy{margin:0;color:#959ca2;font-size:.79rem;line-height:1.55}.idea-dialog-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.idea-choice{min-height:94px;border:1px solid rgba(241,238,232,.12);border-radius:7px;padding:15px;background:#101417;color:#d4d7d9;text-align:left;text-decoration:none}.idea-choice:hover{border-color:rgba(198,161,91,.36);background:#171b1f}.idea-choice strong{display:block;font-size:.82rem}.idea-choice span{display:block;margin-top:6px;color:#858c92;font-size:.7rem;line-height:1.45}
     .idea-site-form{display:grid;gap:12px;margin-top:18px}.idea-site-form[hidden]{display:none!important}.idea-textarea{width:100%;min-height:150px;resize:vertical;border:1px solid rgba(241,238,232,.14);border-radius:7px;outline:none;padding:13px;background:#0b0f12;color:#f1eee8;font:inherit;font-size:.8rem;line-height:1.5}.idea-textarea:focus{border-color:rgba(110,168,232,.6);box-shadow:0 0 0 3px rgba(110,168,232,.09)}.idea-form-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.idea-counter,.idea-message{color:#7f878d;font-size:.7rem}.idea-message.is-error{color:#e4a4b7}.idea-message.is-success{color:#a9c9b7}.idea-submit{min-height:42px;border:1px solid rgba(198,161,91,.4);border-radius:6px;padding:0 16px;background:rgba(198,161,91,.12);color:#ead3a5;font-size:.76rem;font-weight:800}.idea-submit:hover{background:rgba(198,161,91,.19)}.idea-submit:disabled{cursor:wait;opacity:.55}
@@ -71,12 +71,16 @@ function createDialog() {
     try {
       const { sendPushNotifications, submitProjectIdea } = await import("./db.js");
       await submitProjectIdea(value);
+      document.dispatchEvent(new Event('project-idea-submitted'));
       await sendPushNotifications({ type: "project_idea_submitted" }).catch(() => {
         // The idea is already saved and remains visible to the owner even if push delivery fails.
       });
       textarea.value = "";
       counter.textContent = "0 / 2000";
-      message.textContent = "Идея отправлена. Спасибо!";
+      message.textContent = "Идея отправлена. Ответ появится в «Моих заявках».";
+      const history = document.createElement('a');
+      history.href = 'my-ideas.html'; history.textContent = ' Мои заявки';
+      message.append(history);
       message.classList.add("is-success");
     } catch (error) {
       const raw = String(error?.message ?? error ?? "");

@@ -5,10 +5,12 @@ import {
   ownerDeleteProjectIdea,
   ownerListProjectIdeas,
   ownerSetProjectIdeaStatus,
+  ownerReplyProjectIdea,
   sendPushNotifications,
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { confirmDialog } from "./modal.js";
+import { renderIdeaReplies, ideaError } from './features/ideaReplies.js';
 
 const statusPill = document.getElementById("statusPill");
 const errorBox = document.getElementById("errorBox");
@@ -18,6 +20,8 @@ const ideasList = document.getElementById("ideasList");
 const ideasCount = document.getElementById("ideasCount");
 
 const STATUS_LABELS = { new: "Новая", reviewed: "Рассмотрено", archived: "Архив" };
+const replyDrafts = new Map();
+let loadRevision = 0;
 
 function setStatus(text) { if (statusPill) statusPill.textContent = text; }
 function setError(text = "") {
@@ -122,6 +126,42 @@ function approvePositionButton(row) {
   return button;
 }
 
+function replyForm(row) {
+  const form = element('form', 'idea-reply-form');
+  const label = element('label', '', 'Ответ пользователю');
+  const input = element('textarea', 'idea-reply-input');
+  input.id = `idea-reply-${row.id}`; label.htmlFor = input.id;
+  input.maxLength = 4000; input.rows = 3;
+  input.value = replyDrafts.get(String(row.id))?.text ?? '';
+  const button = element('button', 'ideas-button ideas-primary', 'Отправить ответ'); button.type = 'submit';
+  const message = element('div', 'idea-reply-status'); message.setAttribute('role','status');
+  let busy = false;
+  input.addEventListener('input', () => {
+    replyDrafts.set(String(row.id), { text: input.value, requestId: crypto.randomUUID() });
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); if (busy) return;
+    const text = input.value.trim();
+    if (!text || text.length > 4000) { message.textContent = 'Введите ответ от 1 до 4000 символов.'; input.focus(); return; }
+    const key = String(row.id), draft = replyDrafts.get(key) ?? { text: input.value, requestId: crypto.randomUUID() };
+    replyDrafts.set(key, draft);
+    busy = true; button.disabled = true; input.readOnly = true; message.textContent = 'Отправляю…';
+    try {
+      await ownerReplyProjectIdea(row.id, text, draft.requestId);
+      if (replyDrafts.get(key)?.requestId === draft.requestId) replyDrafts.delete(key);
+      input.value = ''; message.textContent = 'Ответ сохранён.';
+      let warning = '';
+      try { await sendPushNotifications({ type: 'project_idea_reviewed', allUsers: true }); }
+      catch { warning = 'Ответ сохранён и доступен пользователю, но push не отправился.'; }
+      await loadIdeas();
+      if (warning) setError(warning);
+    } catch (error) { message.textContent = ideaError(error); }
+    finally { busy = false; button.disabled = false; input.readOnly = false; }
+  });
+  form.append(label, input, button, message);
+  return form;
+}
+
 function renderIdeas(rows) {
   ideasList.replaceChildren();
   ideasCount.textContent = `${rows.length}`;
@@ -150,25 +190,28 @@ function renderIdeas(rows) {
       deleteButton(row)
     );
     foot.append(actions);
-    card.append(head, text, foot);
+    card.append(head, text, renderIdeaReplies(row.replies), replyForm(row), foot);
     ideasList.append(card);
   });
 }
 
 async function loadIdeas() {
+  const revision = ++loadRevision;
   refreshBtn.disabled = true;
   setStatus("Загружаю…");
   setError("");
   try {
     const rows = await ownerListProjectIdeas(statusFilter.value || null);
+    if (revision !== loadRevision) return;
     renderIdeas(rows);
     setStatus("Готово");
   } catch (error) {
+    if (revision !== loadRevision) return;
     const raw = String(error?.message ?? error ?? "");
     setError(/owner_list_project_ideas|PGRST202/i.test(raw) ? "Выполните последние SQL-скрипты для идей в Supabase." : raw || "Не удалось загрузить идеи.");
     setStatus("Ошибка");
   } finally {
-    refreshBtn.disabled = false;
+    if (revision === loadRevision) refreshBtn.disabled = false;
   }
 }
 
