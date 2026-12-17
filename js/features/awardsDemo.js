@@ -1,4 +1,5 @@
 import { MIN_AWARD_REASON, normalizeAwardReason } from './awardsModel.js';
+import { awardDeadline } from './awardSchedule.js';
 export const demoCandidates = [
   ['11','Алексей Примеров','egais','ЕГАИС','Оператор ЕГАИС'],['12','Мария Образцова','laboratory','Лаборатория','Химик'],
   ['13','Тимур Тестов','warehouse','Склад ГП','Кладовщик'],['14','Анна Демонстрационная','it','ИТ-служба','Системный администратор'],
@@ -15,14 +16,14 @@ export function createAwardsDemo(saved=null,now=new Date()) {
     return {kind,period_start:state[kind],period_end:end(kind,state[kind]),total_votes:state.empty?0:42,top_votes:state.tie?16:27,
       winners:people.map(p=>({...p,votes:state.tie?16:27}))};
   }
-  return {state,messages:()=>{
-      const winners=result('month')?.winners??[];
+  return {state,messages:(kind='month')=>{
+      const winners=result(kind)?.winners??[];
       return winners.flatMap(p=>[
         {nominee_name:p.display_name,text:'Всегда помогает коллегам, делится опытом и поддерживает команду даже в сложные смены.'},
         {nominee_name:p.display_name,text:'Внимательно относится к своей работе, замечает важные детали и помогает нам работать слаженно.'},
-        {nominee_name:p.display_name,text:state.votes.month?.nominee_id===p.user_id?state.votes.month.reason:'На этого человека можно положиться: спокойно решает задачи и не оставляет коллег без помощи.'},
+        {nominee_name:p.display_name,text:state.votes[kind]?.nominee_id===p.user_id?state.votes[kind].reason:'На этого человека можно положиться: спокойно решает задачи и не оставляет коллег без помощи.'},
       ]);
-    },context:()=>({eligible:!state.closed,periods:['month','year'].map(kind=>({kind,period_start:state[kind],period_end:end(kind,state[kind]),own:state.votes[kind]??null,previous_result:result(kind)}))}),
+    },context:()=>({eligible:!state.closed,periods:['month','year'].map(kind=>({kind,period_start:state[kind],period_end:end(kind,state[kind]),reveal_at:new Date(awardDeadline(kind,state[kind])).toISOString(),closed:state.closed,own:state.votes[kind]??null,previous_result:result(kind)}))}),
     vote(kind,period,nominee,reason,requestId) {
       const old=state.votes[kind],text=normalizeAwardReason(reason);
       if (state.closed) throw new Error('AWARD_CLOSED');

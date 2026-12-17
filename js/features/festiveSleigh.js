@@ -7,7 +7,7 @@ export function mountFestiveSleigh() {
   let timer = 0, disposed = false, host = null, animation = null, laugh = null;
   function schedule() {
     clearTimeout(timer);
-    if (disposed || state.flights >= MAX_SLEIGH_FLIGHTS || (reduced.matches && !preview) || document.hidden) return;
+    if (disposed || !Number.isFinite(state.dueAt) || state.flights >= MAX_SLEIGH_FLIGHTS || (reduced.matches && !preview) || document.hidden) return;
     timer = setTimeout(fly, Math.max(0, state.dueAt - Date.now()));
   }
   function fly() {

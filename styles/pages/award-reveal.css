@@ -24,8 +24,20 @@
 .award-monthly .award-reveal-content { height:100dvh; min-height:100dvh; display:block; padding:90px 0 30px; opacity:1; transform:none; transition:none; }
 .award-monthly .award-reveal-title { font-size:30px; margin-bottom:0; }
 .award-monthly .award-reveal-period { margin-bottom:12px; }
-.award-monthly .award-winners { position:absolute; top:50%; transform:translateY(-50%); max-height:34dvh; overflow:auto; padding:12px 0; }
-.award-monthly .award-winner-avatar,.award-monthly .award-reveal-note { display:none; }
+.award-monthly .award-winners { position:absolute; top:50%; transform:translateY(-50%) scale(.96); opacity:0; max-height:42dvh; overflow:auto; padding:12px 0; transition:opacity .8s ease,transform .8s ease; }
+.award-monthly[data-phase="3"] .award-winners { opacity:1; transform:translateY(-50%) scale(1); }
+.award-monthly .award-reveal-note { display:none; }
+.award-monthly .award-winner-avatar,.award-monthly .award-winner-monogram { width:80px; height:80px; margin:0 auto 16px; }
+.award-winner-monogram { width:128px; height:128px; display:grid; place-items:center; margin:0 auto 28px; border:1px solid #c6a15b; border-radius:8px; background:#731635; font:400 36px/1 Anticva,Georgia,serif; }
+.award-loading { position:absolute; z-index:7; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#0b0d0f; color:#dfc48d; text-align:center; padding:24px; }
+.award-resume { margin-top:18px; padding:12px 20px; border:1px solid #a0375a; border-radius:6px; background:#731635; color:#f1eee8; font:600 14px Inter,system-ui,sans-serif; cursor:pointer; }
+.award-monthly[data-music-sync="true"] .award-winners { transition:none; visibility:hidden; transform:translateY(-50%); }
+.award-monthly[data-music-sync="true"][data-phase="3"] .award-winners { visibility:visible; }
+.award-monthly[data-music-sync="true"][data-phase="3"] .award-intro { visibility:hidden; }
+.award-monthly[data-music-sync="true"] .award-winner-name { transform:translate(var(--bass-x,0px),var(--bass-y,0px)) scale(var(--bass-scale,1)); will-change:transform; }
+@media(prefers-reduced-motion:reduce) { .award-monthly[data-music-sync="true"] .award-winner-name { transform:none!important; will-change:auto; } }
+.award-reveal[data-ready="false"] .award-reveal-content { visibility:hidden; }
+.award-reveal [hidden] { display:none!important; }
 .award-monthly .award-reveal-status { position:absolute; bottom:8px; width:100%; margin:0; }
 .award-monthly-messages { position:absolute; bottom:calc(32px + env(safe-area-inset-bottom,0px)); width:100%; max-height:24dvh; overflow:auto; margin:0; padding:8px 12px; }
 .award-monthly-message { margin:0 auto; max-width:860px; color:#e7dbc0; font:400 20px/1.6 Inter,system-ui,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -33,3 +45,4 @@
 @media(max-width:700px) { .award-intro { font-size:34px; } .award-reveal-title { font-size:28px; } .award-winner-name { font-size:36px; } .award-winner { flex-basis:100%; } .award-winners { gap:28px; } .award-winner-department { font-size:14px; } .award-reveal-content { width:calc(100% - 32px); } }
 @media(max-width:700px) { .award-monthly .award-reveal-content { padding-top:86px; } .award-monthly .award-reveal-title { font-size:24px; } .award-monthly-message { font-size:16px; } }
 @media(prefers-reduced-motion:reduce) { .award-reveal * { transition:none!important; } }
+@media(max-height:550px) { .award-monthly .award-reveal-content { padding-top:55px; } .award-monthly .award-reveal-title { font-size:20px; } .award-monthly .award-winner-avatar,.award-monthly .award-winner-monogram { width:48px; height:48px; margin-bottom:8px; font-size:24px; } .award-monthly .award-winner-name { font-size:26px; } .award-monthly .award-winner-department { margin-top:8px; font-size:12px; } .award-monthly-messages { max-height:14dvh; bottom:20px; font-size:13px; } .award-monthly-message { font-size:13px; } }

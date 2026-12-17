@@ -1,15 +1,17 @@
 import { requireSession } from './auth.js';
-import { getMyProfile,staffAwardsContext,staffAwardsCandidates,staffAwardsVote,staffAwardsMonthMessages } from './db.js';
+import { getMyProfile,staffAwardsContext,staffAwardsCandidates,staffAwardsVote,staffAwardsMessages } from './db.js';
 import { confirmDialog } from './modal.js';
 import { safeAvatarUrl } from './features/safeAvatarUrl.js';
 import { awardGroups,awardPeriodLabel,awardError,canChangeAward,normalizeAwardReason,MIN_AWARD_REASON,AWARD_REVEAL_MUSIC } from './features/awardsModel.js';
 import { ANNUAL_AWARD_MUSIC } from './features/annualAwardTimeline.js';
+import { awardDeadline } from './features/awardSchedule.js';
 
 const $=id=>document.getElementById(id),demoMode=document.body.dataset.awardsMode==='demo';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const drafts={month:{selected:'',reason:'',requestId:''},year:{selected:'',reason:'',requestId:''}},editing={month:false,year:false};
 let kind='month',context=null,candidates=[],demo=null,busy=false,ready=false,revision=0,music=AWARD_REVEAL_MUSIC;
 let musicBlob='',cleanupReveal=null;
+let boundaryTimer=0,serverOffset=0;
 const openedResults=new Set();
 const period=()=>context?.periods.find(p=>p.kind===kind);
 function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text;}
@@ -41,10 +43,10 @@ function renderSelection(){
   if(p?.own){const own=el('div','awards-own');own.append(el('strong','',`Ваш голос: ${p.own.display_name}`),el('p','',p.own.reason));
     if(canChangeAward(p)&&!editing[kind]&&context.eligible){const change=el('button','awards-button','Изменить голос · 1 раз');change.type='button';
       change.addEventListener('click',()=>{editing[kind]=true;renderSelection();renderPeople();});own.append(change);}
-    else if(!canChangeAward(p))own.append(el('p','awards-status',kind==='year'?'Годовой голос зафиксирован.':'Лимит изменения голоса использован.'));
+    else if(!canChangeAward(p))own.append(el('p','awards-status',p.closed?'Голосование завершено.':kind==='year'?'Годовой голос зафиксирован.':'Лимит изменения голоса использован.'));
     $('awardsOwn').append(own);
   }
-  $('awardsVoteForm').hidden=Boolean(p?.own&&!editing[kind])||!context?.eligible;
+  $('awardsVoteForm').hidden=Boolean(p?.closed||p?.own&&!editing[kind])||!context?.eligible;
   const selected=candidates.find(p=>p.user_id===d.selected);$('awardsSelected').textContent=selected?.display_name??'Выберите сотрудника';
   $('awardsReason').value=d.reason;
   $('awardsRule').textContent=kind==='year'?'После подтверждения годовой голос изменить нельзя.':'После первого голосования можно один раз выбрать другого сотрудника.';
@@ -62,10 +64,11 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
     try {
       if(r.kind==='year'){
         const {openAnnualAwardReveal}=await import('./features/annualAwardReveal.js');cleanupReveal?.();
-        cleanupReveal=openAnnualAwardReveal(r,{music:music||ANNUAL_AWARD_MUSIC,departments:candidates.map(p=>p.department_name)});
+        cleanupReveal=openAnnualAwardReveal(r,{music:music||ANNUAL_AWARD_MUSIC,departments:candidates.map(p=>p.department_name),loadMessages:()=>demo?Promise.resolve(demo.messages('year')):staffAwardsMessages('year',r.period_start)});
       }else{
         const {openAwardReveal}=await import('./features/awardReveal.js');cleanupReveal?.();
-        cleanupReveal=openAwardReveal(r,{music,loadMessages:()=>demo?Promise.resolve(demo.messages()):staffAwardsMonthMessages(r.period_start)});
+        const monthlyMusic=demo?(await import('./features/monthlyAwardMusic.js')).MONTHLY_AWARD_MUSIC:'';
+        cleanupReveal=openAwardReveal(r,{music:demo?music||monthlyMusic:music,musicSync:Boolean(demo),loadMessages:()=>demo?Promise.resolve(demo.messages('month')):staffAwardsMessages('month',r.period_start)});
       }
       openedResults.add(`${r.kind}:${r.period_start}`);renderResult();
     }
@@ -74,18 +77,24 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
   });root.append(reveal);
 }
 function render(){const p=period();if(!p)return;
-  $('awardsPeriod').textContent=`${awardPeriodLabel(kind,p.period_start)} · до ${new Date(p.period_end+'T00:00:00+03:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Moscow'})}, 00:00 МСК`;
-  $('awardsStatus').textContent=context.eligible?'':demo?.state.closed?'Тестовое голосование завершено.':'Для участия необходимо быть добавленным в отдел.';
+  const deadline=p.reveal_at?Date.parse(p.reveal_at):awardDeadline(kind,p.period_start);
+  $('awardsPeriod').textContent=`${awardPeriodLabel(kind,p.period_start)} · ${p.closed?'Итоги объявлены':'Объявление'} ${new Date(deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})} МСК`;
+  $('awardsStatus').textContent=p.closed||demo?.state.closed?'Голосование завершено.':context.eligible?'':'Для участия необходимо быть добавленным в отдел.';
   $('awardsPanel').setAttribute('aria-labelledby',kind==='month'?'tabMonth':'tabYear');
-  $('awardsPrivacy').textContent=kind==='month'?'Имена голосующих скрыты. Новые обоснования победителя месяца будут показаны анонимно после подведения итогов. Не подписывайте текст, если хотите сохранить анонимность.':'Имена голосующих и годовые обоснования не публикуются. Голос за себя не принимается.';
+  $('awardsPrivacy').textContent='Имена голосующих скрыты. Новые обоснования победителей месяца и года будут показаны анонимно после подведения итогов. Не подписывайте текст, если хотите сохранить анонимность.';
   for(const tab of document.querySelectorAll('[data-kind]')){const active=tab.dataset.kind===kind;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;}
-  renderPeople();renderSelection();renderResult();
+  renderPeople();renderSelection();renderResult();scheduleBoundary();
+}
+function scheduleBoundary(){
+  clearTimeout(boundaryTimer);if(demo||!context||document.hidden)return;
+  const next=Math.min(...context.periods.map(p=>p.closed?Date.parse(p.period_end+'T00:00:00+03:00'):Date.parse(p.reveal_at)));
+  if(Number.isFinite(next))boundaryTimer=setTimeout(()=>void load(),Math.max(100,Math.min(2147483647,next-(Date.now()+serverOffset)+100)));
 }
 async function load(){const ownRevision=++revision;$('awardsRefresh').disabled=true;
   try {const [next,people]=demo?[demo.context(),(await import('./features/awardsDemo.js')).demoCandidates]:await Promise.all([staffAwardsContext(),staffAwardsCandidates()]);
     if(ownRevision!==revision)return;
     for(const k of ['month','year'])if(context?.periods.find(p=>p.kind===k)?.period_start!==next.periods.find(p=>p.kind===k)?.period_start){drafts[k]={selected:'',reason:'',requestId:''};editing[k]=false;}
-    context=next;candidates=people;ready=true;error();render();
+    context=next;serverOffset=next.server_now?Date.parse(next.server_now)-Date.now():0;candidates=people;ready=true;error();render();
   }catch(e){error(awardError(e));}finally{if(ownRevision===revision)$('awardsRefresh').disabled=false;}
 }
 $('awardsVoteForm').addEventListener('submit',async e=>{
@@ -93,7 +102,7 @@ $('awardsVoteForm').addEventListener('submit',async e=>{
   const voteKind=kind,p=period(),d=drafts[kind],nominee=candidates.find(p=>p.user_id===d.selected),reason=normalizeAwardReason(d.reason);
   if(!nominee)return;busy=true;updateSubmit();
   try {const confirmed=await confirmDialog({title:p.own?'Изменить голос?':'Подтвердить голос?',message:`${nominee.display_name} · ${awardPeriodLabel(voteKind,p.period_start)}`,
-      note:voteKind==='year'?'Годовой голос изменить нельзя.':`${p.own?'Это единственная замена голоса в этом месяце.':'После отправки разрешена одна замена сотрудника.'} Если сотрудник победит, ваше обоснование будет показано анонимно на экране поздравления.`,confirmText:p.own?'Изменить голос':'Проголосовать'});
+      note:`${voteKind==='year'?'Годовой голос изменить нельзя.':p.own?'Это единственная замена голоса в этом месяце.':'После отправки разрешена одна замена сотрудника.'} Если сотрудник победит, ваше обоснование будет показано анонимно на экране поздравления.`,confirmText:p.own?'Изменить голос':'Проголосовать'});
     if(!confirmed)return;
     d.requestId ||= crypto.randomUUID();
     let savedOwn;
@@ -123,3 +132,5 @@ async function init(){try{await requireSession();}catch{location.href=`login.htm
   await load();
 }
 void init().catch(e=>error(awardError(e)));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(boundaryTimer);else scheduleBoundary();});
+window.addEventListener('pagehide',()=>{clearTimeout(boundaryTimer);cleanupReveal?.();});

@@ -36,17 +36,17 @@ test('December artwork, responsive sleigh flights and department picker render a
     return { page, errors };
   }
   try {
-    await t.test('first sleigh is guaranteed by five minutes, loads correct responsive art and stops after three', async () => {
+    await t.test('a selected sleigh flight loads responsive art and stops after three', async () => {
       for (const width of [1440, 390]) {
         const { page, errors } = await fixture(width, 850);
         await page.evaluate(async () => {
-          Math.random = () => 1;
+          Math.random = () => 0;
           window.__laughs = [];
           window.Audio = class { constructor(src) { this.src = src; window.__laughs.push(this); } async play() { this.paused = false; } pause() { this.paused = true; } };
           const { mountFestiveSleigh } = await import('/js/features/festiveSleigh.js');
           window.__disposeSleigh = mountFestiveSleigh();
         });
-        await page.clock.fastForward(269999);
+        await page.clock.fastForward(89999);
         assert.equal(await page.locator('.festive-sleigh').count(), 0);
         await page.clock.runFor(1);
         await page.locator('.festive-sleigh').waitFor({ state: 'attached' });
@@ -67,7 +67,7 @@ test('December artwork, responsive sleigh flights and department picker render a
         for (let count = 1; count <= 3; count++) {
           await page.locator('.festive-sleigh').evaluate(image => image.getAnimations()[0].finish());
           await page.waitForFunction(() => !document.querySelector('.festive-sleigh'));
-          await page.clock.fastForward(270000);
+          await page.clock.fastForward(90000);
           if (count < 3) await page.locator('.festive-sleigh').waitFor({ state: 'attached' });
         }
         assert.equal(await page.evaluate(() => window.__laughs.length), 3);

@@ -1,4 +1,5 @@
 import { getYearReviewAvailability } from "./yearReviewAvailability.js";
+import { mountAwardCountdown } from './features/awardSchedule.js';
 
 function initializeRevealAnimations() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
@@ -35,4 +36,5 @@ async function showYearReview() {
 }
 
 initializeRevealAnimations();
+mountAwardCountdown();
 showYearReview().catch(() => undefined);

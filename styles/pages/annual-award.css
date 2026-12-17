@@ -49,6 +49,13 @@
 .annual-award[data-chapter=winner] .annual-sequence { visibility:hidden; }
 .annual-replay { position:absolute; z-index:5; bottom:calc(26px + env(safe-area-inset-bottom,0px)); left:50%; transform:translateX(-50%); min-height:42px; padding:10px 18px; border:1px solid #665436; border-radius:6px; background:#15191d; color:#dfc48d; font:600 13px Inter,system-ui,sans-serif; cursor:pointer; }
 .annual-audio-status { position:absolute; z-index:5; bottom:4px; left:20px; right:20px; text-align:center; color:#c6a15b; font-size:12px; }
+.annual-messages { position:absolute; z-index:5; bottom:84px; left:50%; transform:translateX(-50%); width:min(860px,calc(100% - 40px)); max-height:18dvh; overflow:auto; margin:0; padding:8px; text-align:center; color:#e7dbc0; font:400 18px/1.6 Inter,system-ui,sans-serif; }
+.annual-messages blockquote { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.annual-messages figcaption { margin-top:8px; font-size:12px; color:#9ca3ab; }
+.annual-award.has-messages .annual-finale { padding-bottom:max(210px,26dvh); }
+.annual-award.has-messages .annual-thanks { display:none; }
+@media(max-width:700px) { .annual-messages { font-size:15px; } }
+@media(max-height:550px) { .annual-messages { bottom:66px; max-height:14dvh; font-size:13px; } .annual-award.has-messages .annual-finale { padding-bottom:125px; } }
 .annual-loading { position:absolute; z-index:7; inset:0; background:#090c0ef5; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:90px 24px; }
 .annual-loading .annual-chapter-title { margin-bottom:18px; }
 .annual-loading-text { max-width:480px; color:#b5c3c4; font:400 15px/1.6 Inter,system-ui,sans-serif; }

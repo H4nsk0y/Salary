@@ -1,5 +1,5 @@
 export const MAX_SLEIGH_FLIGHTS = 3;
-export const MAX_SLEIGH_WAIT = 270000;
+export const SLEIGH_PAGE_CHANCE = .25;
 export function isLocalSleighPreview(href) {
   try {
     const url = new URL(href);
@@ -7,7 +7,7 @@ export function isLocalSleighPreview(href) {
       && url.searchParams.get('sleigh-preview') === '1';
   } catch { return false; }
 }
-const delay = (random) => 45000 + Math.floor(Math.max(0, Math.min(1, random())) * 225000);
+const delay = (random) => random()<SLEIGH_PAGE_CHANCE ? 90000+Math.floor(Math.max(0,Math.min(1,random()))*810000) : Infinity;
 export function createSleighSchedule(now = Date.now(), random = Math.random) {
   return { flights: 0, dueAt: now + delay(random) };
 }

@@ -166,6 +166,15 @@
       color: var(--alvisa-porcelain) !important;
       letter-spacing: 0;
     }
+    .updates-list .updates-awards-title { font-size: 23px !important; line-height: 1.4; }
+    .updates-awards-rules { padding-left: 20px; list-style: disc; color: #aaa6a0; }
+    .updates-awards-rules li + li { margin-top: 10px; }
+    .updates-awards-rules strong { color: var(--alvisa-porcelain); }
+    .updates-awards-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 18px; padding: 10px 18px; border: 1px solid #a0375a; border-radius: 6px; background: var(--alvisa-wine); color: var(--alvisa-porcelain); font-size: 14px; font-weight: 600; }
+    .updates-awards-link:hover { background: #8c1d43; }
+    .updates-awards-link:focus-visible { outline: 2px solid var(--alvisa-gold); outline-offset: 4px; }
+    .updates-more { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--alvisa-line); }
+    .updates-more h3 { margin: 22px 0 0; color: var(--alvisa-porcelain); font-size: 16px; font-weight: 600; }
     .updates-list p, .updates-list .text-slate-300\/90 { color: #aaa6a0 !important; }
     .timeline-dot {
       width: 8px !important;
@@ -215,6 +224,32 @@
 
     <section class="updates-list grid">
       <article class="updates-release-latest glass-card">
+        <div class="flex flex-wrap items-center gap-3"><span class="inline-flex items-center px-3 py-1 text-xs font-semibold ring-1">Обновление 43.0</span><span class="text-xs text-slate-400">17.12.2026</span></div>
+        <h2 class="updates-awards-title mt-4 font-semibold">Выбор команды: сотрудник месяца и года</h2>
+        <p class="mt-3 text-sm leading-7">На сайте появилось голосование за коллег, чью работу вы особенно цените. В разделе «Выбор команды» сотрудники собраны по отделам: откройте нужный отдел, выберите человека и расскажите, за что хотите его отметить.</p>
+        <ul class="updates-awards-rules mt-4 text-sm leading-7">
+          <li><strong>Сотрудник месяца.</strong> Один голос за календарный месяц. После отправки можно один раз изменить свой выбор.</li>
+          <li><strong>Сотрудник года.</strong> Отдельный голос за календарный год. После подтверждения изменить его нельзя.</li>
+          <li><strong>Обоснование обязательно.</strong> Напишите хотя бы 30 символов: например, как коллега помог смене или чем отличилась его работа. За себя проголосовать нельзя. Голосование доступно сотрудникам, закреплённым за отделом.</li>
+          <li><strong>Голосование анонимное.</strong> Другие пользователи не видят, кто за кого голосовал. Если ваш кандидат победит в месяце или году, ваше обоснование появится на экране поздравления без имени автора — не подписывайте его, если хотите сохранить анонимность.</li>
+        </ul>
+        <p class="mt-3 text-sm leading-7">Пока голосование идёт, лидеры не показываются. Сотрудника месяца объявляем в последний день месяца в 12:00 МСК; в декабре 2026 года — 28 декабря в 12:00 МСК. Сотрудника года объявляем 29 декабря в 12:00 МСК. При равном числе голосов победителей будет несколько.</p>
+        <a class="updates-awards-link" href="awards.html">Перейти к голосованию →</a>
+
+        <div class="updates-more">
+          <h2>Ещё полезные изменения</h2>
+          <h3>Передать задания и информацию по смене</h3>
+          <p class="mt-2 text-sm leading-7">В чек-листе появилась передача сменщику: отправьте задания и отдельную свободную заметку о ситуации на конец смены. Получатели определяются по табелю; если сменщиков несколько, передачу получат все. Для склада учитываются должность и филиал, для ЕГАИС — свой отдел. После принятия задания добавятся в чек-лист сменщика, а заметка останется доступна до конца его смены.</p>
+          <p class="mt-2 text-sm leading-7">Чек-лист теперь сдаётся автоматически по окончании смены, если её время удалось определить по табелю. Невыполненные пункты не отмечаются выполненными сами: не забывайте проставлять отметки в течение смены. Сдать смену вручную по-прежнему можно.</p>
+          <h3>Экран «Мотивация»</h3>
+          <p class="mt-2 text-sm leading-7">В «Негаснущем экране» появился режим, который плавно показывает, сколько вы расчётно заработали с начала своей смены. Рядом — время до её конца и пройденный процент. Ночная смена продолжается после полуночи без сброса суммы. Это оценка после налога по вашему табелю, а не подтверждение фактической выплаты.</p>
+          <h3>Ответы на ваши идеи и замечания</h3>
+          <p class="mt-2 text-sm leading-7">Кнопка «Предложить идею» теперь есть внизу страниц рядом с «Поддержать проект». В разделе «Мои заявки» можно увидеть свои обращения, их статус и текстовые ответы — не только отметку о рассмотрении.</p>
+          <h3>Если оклад изменился посреди месяца</h3>
+          <p class="mt-2 text-sm leading-7">При оформленном переводе с конкретной даты расчёт учитывает прежний оклад до этой даты и новый — после неё. Раньше отработанные месяцы не пересчитываются по новому окладу. Это важно при смене должности или переходе в другой отдел: для корректного расчёта сообщите дату изменения ответственному за перевод.</p>
+        </div>
+      </article>
+      <article class="glass-card">
         <div class="flex flex-wrap items-center gap-3"><span class="inline-flex items-center px-3 py-1 text-xs font-semibold ring-1">Обновление 42.0</span><span class="text-xs text-slate-400">02.12.2026</span></div>
         <h2 class="mt-4 text-2xl font-semibold">Нормы часов и работа с отделом</h2>
         <p class="mt-3 text-sm leading-7">В профиле и административных формах можно явно выбрать 36-часовую неделю. Под полем нормы в личном профиле показано, сколько часов в неделю и в рабочий день применяется при расчёте. Для женщин Шато при выбранных 40 часах сохраняется автоматическая норма 36 часов, а отдельно установленные 35 часов имеют приоритет.</p>

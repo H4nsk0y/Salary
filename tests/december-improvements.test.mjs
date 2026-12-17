@@ -6,18 +6,20 @@ import { chooseFestiveTrack, FESTIVE_TRACKS } from '../js/features/festivePlayli
 import { stat } from 'node:fs/promises';
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('sleigh guarantees a flight by five minutes, never more than three, defers hidden tabs', () => {
+test('sleigh is optional per page, has no five-minute guarantee and never flies more than three times', () => {
   assert.equal(isLocalSleighPreview('http://127.0.0.1:5500/index.html?sleigh-preview=1'), true);
   assert.equal(isLocalSleighPreview('https://h4nsk0y.ru/index.html?sleigh-preview=1'), false);
   assert.equal(isLocalSleighPreview('http://localhost/index.html'), false);
-  const state = createSleighSchedule(1000, () => 1);
-  assert.equal(state.dueAt, 271000);
-  assert.equal(takeSleighFlight(state, 270999), false);
-  assert.equal(takeSleighFlight(state, 271000, false), false);
-  assert.equal(takeSleighFlight(state, 271000, true, true), false);
+  const absent=createSleighSchedule(1000,()=>1);assert.equal(absent.dueAt,Infinity);assert.equal(takeSleighFlight(absent,1e15),false);
+  const draws=[.1,.9];assert.ok(createSleighSchedule(0,()=>draws.shift()).dueAt>300000);
+  const state = createSleighSchedule(1000, () => 0);
+  assert.equal(state.dueAt, 91000);
+  assert.equal(takeSleighFlight(state, 90999), false);
+  assert.equal(takeSleighFlight(state, 91000, false), false);
+  assert.equal(takeSleighFlight(state, 91000, true, true), false);
+  assert.equal(takeSleighFlight(state, 91000, true, false, () => 0), true);
+  assert.equal(takeSleighFlight(state, 181000, true, false, () => 0), true);
   assert.equal(takeSleighFlight(state, 271000, true, false, () => 0), true);
-  assert.equal(takeSleighFlight(state, 316000, true, false, () => 0), true);
-  assert.equal(takeSleighFlight(state, 361000, true, false, () => 0), true);
   assert.equal(takeSleighFlight(state, 9999999), false);
   assert.equal(state.flights, 3);
   assert.equal(createSleighSchedule(0, () => 0).flights, 0);

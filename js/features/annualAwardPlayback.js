@@ -5,7 +5,7 @@ export function createAnnualPlayback({url,assets=async()=>{},onChange=()=>{},onS
   let state='idle',player=null,controller=null,ready=false,started=false,closed=false,operation=0,startTime=0,offset=0;
   const setState=value=>{state=value;onChange(value);};
   const report=error=>{
-    onStatus(error?.message==='AUDIO_TOO_SHORT'?'В треке должно быть больше 42 секунд. Выберите более длинный файл.':
+    onStatus(error?.message==='AUDIO_TOO_SHORT'?'Трек слишком короткий для этого поздравления. Выберите более длинный файл.':
       error?.message==='AUDIO_UNSUPPORTED'?'Браузер не поддерживает этот способ воспроизведения. Попробуйте обновить браузер.':
       ready?'Браузер приостановил звук. Нажмите «Продолжить».':'Музыка не загрузилась или не декодировалась. Проверьте соединение и повторите загрузку.');
   };
@@ -32,6 +32,7 @@ export function createAnnualPlayback({url,assets=async()=>{},onChange=()=>{},onS
   }
   return {prepare,resume:()=>resume(),replay:()=>resume(true),pause,
     get state(){return state;},get hasAudio(){return Boolean(player);},
+    get bassEnergy(){return player?.bassEnergy??0;},
     get currentMs(){return !started?0:player?player.currentMs:offset+(state==='playing'?now()-startTime:0);},
     visibility(){if(isHidden())pause();else if(ready&&(state==='paused'||state==='ready'))void resume();},
     close(){closed=true;operation++;controller?.abort();player?.dispose();setState('closed');}

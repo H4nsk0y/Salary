@@ -50,7 +50,8 @@ test('awards lab covers monthly/yearly limits, reset, rollover, mobile, tied/no 
     await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.award-reveal-content')).opacity)>.95);
     await page.waitForFunction(()=>document.querySelector('.award-monthly-message')?.textContent.includes('Всегда помогает')&&Number(getComputedStyle(document.querySelector('.award-monthly-messages')).opacity)>.95);
     const pixels=await page.locator('.award-confetti').evaluate(c=>{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let count=0;for(let i=3;i<p.length;i+=4)if(p[i])count++;return count;});assert.ok(pixels>100,'celebration canvas must not be blank');
-    assert.equal(await page.evaluate(()=>window.awardAudios.some(a=>a.src.startsWith('blob:')&&!a.paused)),true);
+    assert.equal(await page.locator('.award-reveal').getAttribute('data-playback'),'playing');
+    assert.ok(Number(await page.locator('.award-reveal').getAttribute('data-music-time'))>=12);
     await page.screenshot({path:`${process.env.TEMP}/alvisa-awards-desktop.png`});
     await page.mouse.move(20,300);await page.mouse.wheel(0,2000);
     assert.equal(await page.locator('.award-reveal').evaluate(n=>n.scrollTop),0);

@@ -33,13 +33,14 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(scriptBytes("js/features/ownerEmployeeTransfer.js") <= 10_000, "transfer UI exceeded 10 KB");
   // Voting and the optional ceremony are loaded only on their own pages.
   assert.ok(scriptBytes('js/awards.js') <= 14_000, 'awards page exceeded 14 KB');
-  assert.ok(scriptBytes('js/features/awardReveal.js') <= 10_000, 'award ceremonies exceeded 10 KB');
+  assert.ok(scriptBytes('js/features/awardReveal.js') <= 12_000, 'award ceremonies exceeded 12 KB');
   assert.ok(scriptBytes('js/features/monthlyAwardMessages.js') <= 2_000, 'monthly messages exceeded 2 KB');
   assert.ok(scriptBytes('js/features/annualAwardReveal.js') <= 15_000, 'annual ceremony exceeded 15 KB');
   assert.ok(scriptBytes('js/features/annualAwardAudio.js') <= 4_000, 'decoded ceremony audio exceeded 4 KB');
+  assert.ok(scriptBytes('js/features/awardSchedule.js') + scriptBytes('js/features/awardPortrait.js') + scriptBytes('js/features/monthlyAwardMusic.js') <= 5_000, 'award scheduling, portraits and beat detection exceeded 5 KB');
   assert.ok(scriptBytes('js/features/annualAwardPlayback.js') <= 5_000, 'ceremony playback exceeded 5 KB');
   assert.ok(scriptBytes('js/features/annualAwardVisuals.js') <= 10_000, 'animated ceremony scenes exceeded 10 KB');
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 34_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {

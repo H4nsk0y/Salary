@@ -1,4 +1,5 @@
-import { safeAvatarUrl } from './safeAvatarUrl.js';
+import { appendAwardPortrait } from './awardPortrait.js';
+import { monthlyMessageFrame } from './monthlyAwardMessages.js';
 import { annualAwardFrame,ANNUAL_AWARD_MUSIC,ANNUAL_REVEAL_AT } from './annualAwardTimeline.js';
 import { createAnnualPlayback } from './annualAwardPlayback.js';
 import { drawAnnualAwardVisuals } from './annualAwardVisuals.js';
@@ -6,7 +7,7 @@ import { drawAnnualAwardVisuals } from './annualAwardVisuals.js';
 const element=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const months=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
-export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departments=[]}={}) {
+export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departments=[],loadMessages=null}={}) {
   if(!result?.winners?.length)return;
   document.querySelector('.award-reveal')?.dispatchEvent(new Event('award-close'));
   const year=String(result.period_start).slice(0,4),dialog=element('dialog','award-reveal annual-award');
@@ -32,26 +33,27 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
   sequence.append(monthScene,departmentScene,valuesScene,assemblyCaption,pauseCaption);
   const finale=element('section','annual-finale');finale.setAttribute('aria-label','Результат голосования');finale.hidden=true;
   finale.append(element('p','annual-final-year',year),element('h2','annual-final-title',result.winners.length>1?'Сотрудники года':'Сотрудник года'));
-  const winners=element('div','annual-winners');
-  for(const person of result.winners){const winner=element('div','annual-winner'),url=safeAvatarUrl(person.avatar_url,person.user_id);
-    if(url){const img=element('img','annual-avatar');img.src=url;img.alt='';winner.append(img);}
-    else winner.append(element('div','annual-monogram',String(person.display_name).split(/\s+/).slice(0,2).map(p=>p[0]).join('')));
+  const winners=element('div','annual-winners'),portraits=[];
+  for(const person of result.winners){const winner=element('div','annual-winner');
+    portraits.push(appendAwardPortrait(winner,person,'annual-avatar','annual-monogram'));
     winner.append(element('h3','annual-winner-name',person.display_name),element('p','annual-winner-department',person.department_name));winners.append(winner);
   }
   finale.append(winners,element('p','annual-thanks',result.winners.length>1?'Общая победа. Спасибо за вашу работу.':'Спасибо за вклад в нашу команду.'));
+  const messagesBox=element('figure','annual-messages'),messageText=element('blockquote',''),messageName=element('figcaption','');messagesBox.append(messageText,messageName);messagesBox.hidden=true;
   const close=element('button','award-close','Закрыть');close.type='button';
   const replay=element('button','annual-replay','Посмотреть ещё раз');replay.type='button';replay.hidden=true;
   const status=element('div','annual-audio-status');status.setAttribute('role','status');
   const loader=element('section','annual-loading'),loadingTitle=element('h2','annual-chapter-title','Готовим церемонию'),loadingText=element('p','annual-loading-text','Загружаем музыку…');
   const startButton=element('button','annual-start','Продолжить');startButton.type='button';startButton.hidden=true;
   loadingText.setAttribute('role','status');loader.append(loadingTitle,loadingText,startButton);
-  dialog.append(background,canvas,brand,sequence,finale,replay,status,loader,close);
+  dialog.append(background,canvas,brand,sequence,finale,messagesBox,replay,status,loader,close);
   const previous=document.activeElement,overflow=document.body.style.overflow;document.body.style.overflow='hidden';document.body.append(dialog);dialog.showModal();close.focus();
   const ctx=canvas.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,tickTimer=0,ended=false,claimed=false,chapter='',width=0,height=0,targets=[],anchors=[];
+  let messages=[],lastMessage=-1;
   const particles=Array.from({length:innerWidth<700?650:1000},()=>({x:Math.random(),y:Math.random(),spin:Math.random()*6.28,speed:.07+Math.random()*.1}));
   const playback=createAnnualPlayback({url:music,assets:async()=>{
-    await Promise.all([document.fonts?.ready,background.decode?.().catch(()=>{})]);resize();
+    await Promise.all([document.fonts?.ready,background.decode?.().catch(()=>{}),...portraits]);resize();
   },onStatus:text=>{loadingText.textContent=text;},onChange:state=>{
     if(ended)return;dialog.dataset.playback=state;
     loader.hidden=state==='playing';startButton.hidden=!['paused','error','ready'].includes(state);
@@ -85,6 +87,10 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
     const elapsed=playback.currentMs,state=annualAwardFrame(elapsed,reduced.matches&&!playback.hasAudio);
     dialog.dataset.musicTime=String(elapsed/1000);dialog.style.setProperty('--energy',state.energy);dialog.style.setProperty('--assembly',state.assembly);
     if(chapter!==state.chapter){chapter=state.chapter;dialog.dataset.chapter=chapter;dialog.dataset.phase=chapter==='winner'?'3':'0';finale.hidden=chapter!=='winner';replay.hidden=chapter!=='winner';}
+    const message=chapter==='winner'?monthlyMessageFrame(messages,state.reveal*1000,reduced.matches):null;
+    messagesBox.hidden=!message;
+    if(message){if(lastMessage!==message.index){messageText.textContent=message.message.text;messageName.textContent=result.winners.length>1?message.message.nominee_name:'';messagesBox.scrollTop=0;lastMessage=message.index;}
+      messagesBox.style.opacity=String(message.opacity);}
     if(monthName.textContent!==months[state.month])monthName.textContent=months[state.month];
     const value=['Точность','Поддержка','Ответственность'][state.value];if(valueWord.textContent!==value){valueWord.textContent=value;fitValue();}
     if(!reduced.matches){
@@ -103,7 +109,8 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
     monthMarks.forEach((mark,i)=>{mark.dataset.passed=String(i<=state.month);});
     ctx?.clearRect(0,0,width,height);
     if(ctx&&!reduced.matches&&!state.finished)drawAnnualAwardVisuals(ctx,{width,height,elapsed,...state,particles,targets,anchors});
-    if(!state.finished&&!(reduced.matches&&chapter==='winner')){
+    if(reduced.matches&&chapter==='winner'&&message)tickTimer=setTimeout(wake,message.nextIn+1);
+    else if(!state.finished&&!(reduced.matches&&chapter==='winner')){
       if(reduced.matches)tickTimer=setTimeout(wake,Math.max(1,Math.min(150,ANNUAL_REVEAL_AT-elapsed||150)));
       else frame=requestAnimationFrame(paint);
     }
@@ -116,8 +123,9 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
   }
   function onResize(){resize();wake();}
   close.addEventListener('click',cleanup);dialog.addEventListener('award-close',cleanup);dialog.addEventListener('cancel',e=>{e.preventDefault();cleanup();});
-  replay.addEventListener('click',()=>{chapter='';void playback.replay();});
+  replay.addEventListener('click',()=>{chapter='';lastMessage=-1;void playback.replay();});
   startButton.addEventListener('click',()=>{if(playback.state==='error')void playback.prepare();else void playback.resume();});
   window.addEventListener('resize',onResize);window.addEventListener('pagehide',cleanup);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',wake);
+  if(loadMessages)Promise.resolve().then(loadMessages).then(rows=>{if(ended)return;messages=rows.filter(m=>typeof m.text==='string'&&m.text.trim());dialog.classList.toggle('has-messages',messages.length>0);wake();}).catch(()=>{if(!ended)status.textContent='Не удалось загрузить слова коллег. Повторите открытие поздравления.';});
   dialog.dataset.chapter='loading';resize();void playback.prepare();return cleanup;
 }

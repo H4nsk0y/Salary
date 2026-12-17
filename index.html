@@ -215,6 +215,10 @@
     .awards-home-link small { display:block; margin-top:6px; color:var(--muted); font-size:13px; }
     .awards-home-link .button-arrow { flex:0 0 auto; color:var(--gold); }
     .awards-home-link:hover strong { color:var(--gold); }
+    .awards-home-countdown { margin-left:auto; text-align:right; flex:0 1 auto; }
+    .awards-home-countdown strong { color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .awards-home-countdown small { font-size:12px; }
+    @media(max-width:600px) { .awards-home-link { flex-wrap:wrap; gap:14px; } .awards-home-countdown { order:3; flex-basis:100%; margin:0; text-align:right; border-top:1px solid var(--line); padding-top:12px; } }
     .year-review-button::before { content:""; position:absolute; top:-80%; bottom:-80%; left:-35%; width:24%; background:rgba(255,255,255,.34); transform:rotate(18deg); animation:year-review-shine 3.1s ease-in-out infinite; }
     .year-review-button:hover { transform:translateY(-2px) scale(1.015); }
     .year-review-star { margin-right:8px; color:#ffe7a8; font-size:1rem; }
@@ -490,7 +494,9 @@
         </div>
 
         <a href="awards.html" class="awards-home-link reveal">
-          <span><strong>Выбор команды</strong><small>Сотрудник месяца и года</small></span><span class="button-arrow" aria-hidden="true">→</span>
+          <span><strong>Выбор команды</strong><small>Сотрудник месяца и года</small></span>
+          <span class="awards-home-countdown" data-awards-year-countdown><small>До объявления сотрудника года</small><strong>—</strong><small data-awards-reveal-date>29 декабря · 12:00 МСК</small></span>
+          <span class="button-arrow" aria-hidden="true">→</span>
         </a>
 
         <nav class="workspace-grid" aria-label="Основные разделы">
@@ -558,6 +564,6 @@
   <div data-app-footer hidden></div>
 
 <script type="module" src="./js/nav.js?v=20261203-3"></script>
-  <script type="module" src="./js/homeDashboard.js?v=20261203-1"></script>
+  <script type="module" src="./js/homeDashboard.js?v=20261217-1"></script>
 </body>
 </html>
