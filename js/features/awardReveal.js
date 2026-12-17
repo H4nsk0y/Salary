@@ -3,7 +3,8 @@ import { awardPeriodLabel } from './awardsModel.js';
 import { monthlyMessageFrame } from './monthlyAwardMessages.js';
 import { createAnnualPlayback } from './annualAwardPlayback.js';
 import { createAnnualAwardAudio } from './annualAwardAudio.js';
-import { createBassPulse,MONTHLY_REVEAL_AT } from './monthlyAwardMusic.js';
+import { monthlyMusicFrame,MONTHLY_AWARD_MUSIC,MONTHLY_REVEAL_AT } from './monthlyAwardMusic.js';
+import { drawMonthlyAwardVisuals } from './monthlyAwardVisuals.js';
 
 const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 export function openAwardReveal(result,{music='',loadMessages=null,musicSync=false}={}) {
@@ -12,6 +13,7 @@ export function openAwardReveal(result,{music='',loadMessages=null,musicSync=fal
   const dialog=el('dialog','award-reveal'); dialog.setAttribute('aria-label','Победители голосования');
   const monthly=result.kind==='month';if(monthly)dialog.classList.add('award-monthly');
   musicSync=monthly&&musicSync;dialog.dataset.musicSync=String(musicSync);
+  if(musicSync&&result.winners.length>1){dialog.classList.add('has-multiple-winners');dialog.classList.toggle('has-three-columns',result.winners.length>=3);dialog.style.setProperty('--winner-columns',Math.min(3,result.winners.length));}
   const bg=el('img','award-reveal-background');bg.src='images/alvisa-home-production.webp';bg.alt='';
   const canvas=el('canvas','award-confetti');canvas.setAttribute('aria-hidden','true');
   const curtainLeft=el('div','award-curtain award-curtain-left'),curtainRight=el('div','award-curtain award-curtain-right');
@@ -39,17 +41,25 @@ export function openAwardReveal(result,{music='',loadMessages=null,musicSync=fal
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let start=0,prepared=false;const context=canvas.getContext('2d');
   let frame=0,textTimer=0,ended=false,claimed=false,messages=[],lastMessage=-1,messageEpoch=0,hiddenAt=0,hiddenDuration=0;
-  const audio=music&&!musicSync?new Audio(music):null,bassPulse=createBassPulse();
+  const audio=music&&!musicSync?new Audio(music):null;
   const assets=()=>Promise.all([document.fonts?.ready,bg.decode().catch(()=>{}),...portraits]);
   const claim=()=>{if(!claimed){claimed=true;window.dispatchEvent(new CustomEvent('alvisa:awards-audio',{detail:{active:true}}));}};
-  const playback=musicSync?createAnnualPlayback({url:music,assets,makeAudio:(url,options)=>createAnnualAwardAudio(url,{...options,minimumMs:MONTHLY_REVEAL_AT+500,analyseBass:true}),
+  const playback=musicSync?createAnnualPlayback({url:music,assets,makeAudio:(url,options)=>createAnnualAwardAudio(url,{...options,minimumMs:MONTHLY_REVEAL_AT+500}),
     onStatus:text=>{loadingText.textContent=text;},onChange:state=>{
       if(ended)return;dialog.dataset.playback=state;loader.hidden=state==='playing';resume.hidden=!['paused','error','ready'].includes(state);
       resume.textContent=state==='error'?'Повторить загрузку':'Продолжить';
-      if(state==='playing'){prepared=true;dialog.dataset.ready='true';claim();wake();}else{cancelAnimationFrame(frame);clearTimeout(textTimer);}
+      if(state==='playing'){prepared=true;dialog.dataset.ready='true';fitNames();claim();wake();}else{cancelAnimationFrame(frame);clearTimeout(textTimer);}
     }}) :null;
   resume.addEventListener('click',()=>{if(playback?.state==='error')void playback.prepare();else void playback?.resume();});
-  function resize() {const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);context?.setTransform(dpr,0,0,dpr,0,0);}
+  function resize() {const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);context?.setTransform(dpr,0,0,dpr,0,0);fitNames();}
+  function fitNames(){
+    if(!context||!dialog.classList.contains('has-multiple-winners'))return;
+    for(const name of winners.querySelectorAll('.award-winner-name')){
+      name.style.removeProperty('font-size');const font=getComputedStyle(name);context.save();context.font=`${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
+      const longest=Math.max(...name.textContent.split(/\s+/).map(word=>context.measureText(word).width));context.restore();
+      if(longest)name.style.fontSize=`${Math.floor(parseFloat(font.fontSize)*Math.min(1,name.clientWidth*.96/longest))}px`;
+    }
+  }
   resize();
   const particles=Array.from({length:innerWidth<700?64:120},()=>({x:Math.random(),y:Math.random(),speed:.07+Math.random()*.12,angle:Math.random()*6.28,color:['#dfc48d','#a42a51','#f1eee8'][Math.floor(Math.random()*3)]}));
   function paint(time) {
@@ -59,16 +69,13 @@ export function openAwardReveal(result,{music='',loadMessages=null,musicSync=fal
     dialog.dataset.musicTime=String(seconds);dialog.dataset.phase=String(musicSync?visible?3:seconds<11.4?0:2:reduced.matches?3:monthly?seconds<.9?0:seconds<1.6?2:3:seconds<1.6?0:seconds<3.2?1:seconds<4.2?2:3);
     const title=musicSync?seconds<4?'Спасибо за вашу работу':seconds<8?'Выбор команды':'Сотрудник месяца':seconds>=1.6?'Выбор команды':'Спасибо за вашу работу';
     if(intro.textContent!==title)intro.textContent=title;
-    if(musicSync&&!reduced.matches){const pulse=bassPulse(playback.bassEnergy,seconds*1000,visible);dialog.style.setProperty('--bass-x',`${Math.sin(seconds*59)*pulse*6}px`);dialog.style.setProperty('--bass-y',`${Math.cos(seconds*47)*pulse*3}px`);dialog.style.setProperty('--bass-scale',String(1+pulse*.014));
+    const musicFrame=musicSync?monthlyMusicFrame(seconds*1000,music===MONTHLY_AWARD_MUSIC):null;
+    if(musicSync&&!reduced.matches){dialog.style.setProperty('--beat-pulse',musicFrame.pulse);dialog.style.setProperty('--beat-light',musicFrame.light);
       intro.style.transform=`translateY(${Math.sin(seconds)*7}px) scale(${1+Math.sin(seconds*.7)*.025})`;
     }
     context?.clearRect(0,0,innerWidth,innerHeight);
     if(context&&!reduced.matches&&(monthly||seconds>=3.2&&seconds<12)) {
-      context.globalAlpha=musicSync&&!visible?.25:1;
-      for(const p of particles){const y=((p.y+(seconds-(monthly?0:3.2))*p.speed)%1)*innerHeight;
-        context.save();context.translate(p.x*innerWidth+Math.sin(seconds+p.angle)*22,y);context.rotate(seconds+p.angle);context.fillStyle=p.color;context.fillRect(-3,-7,6,14);context.restore();}
-      context.globalAlpha=1;
-      if(musicSync&&!visible){const r=Math.min(innerWidth*.36,innerHeight*.24),a=seconds/12*Math.PI*2;context.strokeStyle='#c6a15b';context.lineWidth=1;context.beginPath();context.ellipse(innerWidth/2,innerHeight/2,r,r*.75,0,a,a+Math.PI*.65);context.stroke();}
+      drawMonthlyAwardVisuals(context,{width:innerWidth,height:innerHeight,seconds,offset:monthly?0:3.2,particles,musicFrame});
     }
     if(musicSync)messagesBox.hidden=!visible;
     const message=monthly&&(!musicSync||visible)?monthlyMessageFrame(messages,musicSync?seconds*1000-MONTHLY_REVEAL_AT:seconds*1000-messageEpoch,reduced.matches):null;

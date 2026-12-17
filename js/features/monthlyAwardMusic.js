@@ -1,14 +1,17 @@
+import {MONTHLY_BEATS} from './monthlyAwardBeatMap.js';
+
 export const MONTHLY_AWARD_MUSIC='media/monthly-tentatekk-v1.m4a';
 export const MONTHLY_REVEAL_AT=12000;
 
-// Follow bass attacks rather than vibrating continuously through sustained bass.
-export function createBassPulse(){
-  let baseline=.1,previous=0,lastBeat=-1000,lastTime=0,revealed=false;
-  return (energy,ms,visible)=>{
-    const dt=Math.max(0,Math.min(100,ms-lastTime));lastTime=ms;
-    const value=Math.max(0,Math.min(1,energy));baseline+=(value-baseline)*(1-Math.exp(-dt/800));
-    if(value>baseline+.045&&value-previous>.015&&ms-lastBeat>180)lastBeat=ms;
-    if(visible&&!revealed)lastBeat=ms;revealed=visible;previous=value;
-    return visible?Math.max(0,Math.exp(-(ms-lastBeat)/170)):0;
-  };
+const REVEAL_ONLY=[[MONTHLY_REVEAL_AT,100]];
+// Pure audio-position sampling keeps pause, seeking and dropped frames in sync.
+export function monthlyMusicFrame(ms,mapped=true){
+  const beats=mapped?MONTHLY_BEATS:REVEAL_ONLY;
+  let low=0,high=beats.length-1,index=-1;
+  while(low<=high){const mid=(low+high)>>1;if(beats[mid][0]<=ms){index=mid;low=mid+1;}else high=mid-1;}
+  const age=index<0?Infinity:ms-beats[index][0],strength=index<0?0:beats[index][1]/100;
+  const envelope=age<180?Math.min(1,age/8)*Math.pow(1-age/180,2):0;
+  return {index,age,strength,pulse:strength>=.7?envelope*strength:0,
+    light:age<260?Math.pow(1-age/260,2)*strength:0,
+    revealAge:(ms-MONTHLY_REVEAL_AT)/1000};
 }
