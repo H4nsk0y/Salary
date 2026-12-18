@@ -58,7 +58,8 @@ test('annual ceremony shows every chapter, forms a moving nonblank year and fits
     await page.keyboard.press('Escape');assert.equal(await page.locator('.annual-award').count(),0);
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(async result=>{const {openAnnualAwardReveal}=await import('/js/features/annualAwardReveal.js');openAnnualAwardReveal({...result,winners:[...result.winners,{...result.winners[0],display_name:'Мария Образцова',user_id:'00000000-0000-0000-0000-000000000012'}]},{music:''});},result);
-    await page.waitForFunction(()=>document.querySelector('.annual-award').dataset.chapter==='winner');assert.equal(await page.locator('.annual-winner').count(),2);
+    await page.waitForFunction(()=>document.querySelector('.annual-award').dataset.chapter==='winner');assert.equal(await page.locator('.annual-winner').count(),1);
+    assert.match(await page.locator('.annual-thanks').textContent(),/По жребию/);
     await page.getByRole('button',{name:'Закрыть',exact:true}).click();assert.deepEqual(errors,[]);
   }finally{await context.close();await browser.close();}
 });

@@ -8,7 +8,12 @@ const element=(tag,cls,text)=>{const n=document.createElement(tag);n.className=c
 const months=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departments=[],loadMessages=null}={}) {
-  if(!result?.winners?.length)return;
+  const contenders=result?.winners;
+  if(!contenders?.length)return;
+  const tied=contenders.length>1;
+  // Draw only for this opening. Replaying the same ceremony keeps the same person.
+  const person=contenders[tied?Math.floor(Math.random()*contenders.length):0];
+  const canMatchMessages=!tied||contenders.filter(w=>w.display_name===person.display_name).length===1;
   document.querySelector('.award-reveal')?.dispatchEvent(new Event('award-close'));
   const year=String(result.period_start).slice(0,4),dialog=element('dialog','award-reveal annual-award');
   dialog.setAttribute('aria-label','Сотрудник года — объявление победителя');
@@ -32,14 +37,12 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
   const pauseCaption=element('div','annual-pause-caption','Выбор команды');
   sequence.append(monthScene,departmentScene,valuesScene,assemblyCaption,pauseCaption);
   const finale=element('section','annual-finale');finale.setAttribute('aria-label','Результат голосования');finale.hidden=true;
-  finale.append(element('p','annual-final-year',year),element('h2','annual-final-title',result.winners.length>1?'Сотрудники года':'Сотрудник года'));
-  const winners=element('div','annual-winners'),portraits=[];
-  for(const person of result.winners){const winner=element('div','annual-winner');
-    portraits.push(appendAwardPortrait(winner,person,'annual-avatar','annual-monogram'));
-    winner.append(element('h3','annual-winner-name',person.display_name),element('p','annual-winner-department',person.department_name));winners.append(winner);
-  }
-  finale.append(winners,element('p','annual-thanks',result.winners.length>1?'Общая победа. Спасибо за вашу работу.':'Спасибо за вклад в нашу команду.'));
-  const messagesBox=element('figure','annual-messages'),messageText=element('blockquote',''),messageName=element('figcaption','');messagesBox.append(messageText,messageName);messagesBox.hidden=true;
+  finale.append(element('p','annual-final-year',year),element('h2','annual-final-title','Сотрудник года'));
+  const winners=element('div','annual-winners'),winner=element('div','annual-winner');
+  const portrait=appendAwardPortrait(winner,person,'annual-avatar','annual-monogram');
+  winner.append(element('h3','annual-winner-name',person.display_name),element('p','annual-winner-department',person.department_name));winners.append(winner);
+  finale.append(winners,element('p','annual-thanks',tied?'По жребию среди лидеров голосования.':'Спасибо за вклад в нашу команду.'));
+  const messagesBox=element('figure','annual-messages'),messageText=element('blockquote','');messagesBox.append(messageText);messagesBox.hidden=true;
   const close=element('button','award-close','Закрыть');close.type='button';
   const replay=element('button','annual-replay','Посмотреть ещё раз');replay.type='button';replay.hidden=true;
   const status=element('div','annual-audio-status');status.setAttribute('role','status');
@@ -53,7 +56,7 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
   let messages=[],lastMessage=-1;
   const particles=Array.from({length:innerWidth<700?650:1000},()=>({x:Math.random(),y:Math.random(),spin:Math.random()*6.28,speed:.07+Math.random()*.1}));
   const playback=createAnnualPlayback({url:music,assets:async()=>{
-    await Promise.all([document.fonts?.ready,background.decode?.().catch(()=>{}),...portraits]);resize();
+    await Promise.all([document.fonts?.ready,background.decode?.().catch(()=>{}),portrait]);resize();
   },onStatus:text=>{loadingText.textContent=text;},onChange:state=>{
     if(ended)return;dialog.dataset.playback=state;
     loader.hidden=state==='playing';startButton.hidden=!['paused','error','ready'].includes(state);
@@ -89,7 +92,7 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
     if(chapter!==state.chapter){chapter=state.chapter;dialog.dataset.chapter=chapter;dialog.dataset.phase=chapter==='winner'?'3':'0';finale.hidden=chapter!=='winner';replay.hidden=chapter!=='winner';}
     const message=chapter==='winner'?monthlyMessageFrame(messages,state.reveal*1000,reduced.matches):null;
     messagesBox.hidden=!message;
-    if(message){if(lastMessage!==message.index){messageText.textContent=message.message.text;messageName.textContent=result.winners.length>1?message.message.nominee_name:'';messagesBox.scrollTop=0;lastMessage=message.index;}
+    if(message){if(lastMessage!==message.index){messageText.textContent=message.message.text;messagesBox.scrollTop=0;lastMessage=message.index;}
       messagesBox.style.opacity=String(message.opacity);}
     if(monthName.textContent!==months[state.month])monthName.textContent=months[state.month];
     const value=['Точность','Поддержка','Ответственность'][state.value];if(valueWord.textContent!==value){valueWord.textContent=value;fitValue();}
@@ -126,6 +129,6 @@ export function openAnnualAwardReveal(result,{music=ANNUAL_AWARD_MUSIC,departmen
   replay.addEventListener('click',()=>{chapter='';lastMessage=-1;void playback.replay();});
   startButton.addEventListener('click',()=>{if(playback.state==='error')void playback.prepare();else void playback.resume();});
   window.addEventListener('resize',onResize);window.addEventListener('pagehide',cleanup);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',wake);
-  if(loadMessages)Promise.resolve().then(loadMessages).then(rows=>{if(ended)return;messages=rows.filter(m=>typeof m.text==='string'&&m.text.trim());dialog.classList.toggle('has-messages',messages.length>0);wake();}).catch(()=>{if(!ended)status.textContent='Не удалось загрузить слова коллег. Повторите открытие поздравления.';});
+  if(loadMessages&&canMatchMessages)Promise.resolve().then(loadMessages).then(rows=>{if(ended)return;messages=rows.filter(m=>typeof m.text==='string'&&m.text.trim()&&(!tied||m.nominee_name===person.display_name));dialog.classList.toggle('has-messages',messages.length>0);wake();}).catch(()=>{if(!ended)status.textContent='Не удалось загрузить слова коллег. Повторите открытие поздравления.';});
   dialog.dataset.chapter='loading';resize();void playback.prepare();return cleanup;
 }

@@ -64,7 +64,7 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
   reveal.addEventListener('click',async()=>{reveal.disabled=true;
     try {
       if(r.kind==='year'){
-        const {openAnnualAwardReveal}=await import('./features/annualAwardReveal.js');cleanupReveal?.();
+        const {openAnnualAwardReveal}=await import('./features/annualAwardReveal.js?v=20261218-1');cleanupReveal?.();
         cleanupReveal=openAnnualAwardReveal(r,{music:music||ANNUAL_AWARD_MUSIC,departments:candidates.map(p=>p.department_name),loadMessages:()=>demo?Promise.resolve(demo.messages('year')):staffAwardsMessages('year',r.period_start)});
       }else{
         const {openAwardReveal}=await import('./features/awardReveal.js');cleanupReveal?.();
