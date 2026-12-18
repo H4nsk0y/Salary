@@ -92,12 +92,13 @@ export function countPaidVacationDays(year, month, payload = {}) {
   return payableDays;
 }
 
-export function calculateVacationPayCalendarDays(year, month, payload = {}) {
+export function calculateVacationPayCalendarDays(year, month, payload = {}, firstEmployedDay = 1) {
   const y = Number(year);
   const m = Number(month);
   if (!Number.isInteger(y) || !Number.isInteger(m) || m < 0 || m > 11) return 0;
 
   const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const firstIndex = Math.min(daysInMonth, Math.max(0, firstEmployedDay - 1));
   const leaveTypes = Array.from({ length: daysInMonth }, (_, index) =>
     normalizeLeaveType(payload?.leaveType?.[index])
   );
@@ -107,7 +108,7 @@ export function calculateVacationPayCalendarDays(year, month, payload = {}) {
 
   // Older timesheets often contain absence codes only on working days.
   // Join matching absence blocks across weekends and marked non-working days.
-  for (let left = 0; left < daysInMonth; left += 1) {
+  for (let left = firstIndex; left < daysInMonth; left += 1) {
     const type = leaveTypes[left];
     if (!type) continue;
 
@@ -136,7 +137,7 @@ export function calculateVacationPayCalendarDays(year, month, payload = {}) {
     }
   }
 
-  const excludedDays = excluded.filter(Boolean).length;
+  const excludedDays = firstIndex + excluded.slice(firstIndex).filter(Boolean).length;
   if (excludedDays === 0) return VACATION_PAY_AVERAGE_CALENDAR_DAYS;
 
   const includedCalendarDays = Math.max(0, daysInMonth - excludedDays);
@@ -180,7 +181,21 @@ function getPreviousMonths(baseYear, baseMonth) {
   return months;
 }
 
-function calculateFromRows(rows, vacationDays) {
+function parseEmploymentDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return null;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText), month = Number(monthText) - 1, day = Number(dayText);
+  const date = new Date(Date.UTC(year, month, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) return null;
+  return { year, month, day };
+}
+
+function monthIndex({ year, month }) {
+  return Number(year) * 12 + Number(month);
+}
+
+function calculateFromRows(rows, vacationDays, hired) {
   let totalIncome = 0;
   let totalCalendarDays = 0;
 
@@ -189,7 +204,8 @@ function calculateFromRows(rows, vacationDays) {
     if (!Number.isFinite(income)) return null;
 
     totalIncome += income;
-    totalCalendarDays += calculateVacationPayCalendarDays(row.year, row.month, row.payload);
+    const firstEmployedDay = hired && monthIndex(row) === monthIndex(hired) ? hired.day : 1;
+    totalCalendarDays += calculateVacationPayCalendarDays(row.year, row.month, row.payload, firstEmployedDay);
   }
 
   if (!(totalCalendarDays > 0)) return null;
@@ -207,52 +223,67 @@ export function calculateVacationPayFromHistory({
   baseMonth,
   vacationDays,
   rows = [],
+  employmentDate,
 } = {}) {
-  const requestedMonths = getPreviousMonths(baseYear, baseMonth);
+  const previousMonths = getPreviousMonths(baseYear, baseMonth);
+  const hired = parseEmploymentDate(employmentDate);
+  const shortEmployment = Boolean(hired && (
+    monthIndex(hired) > monthIndex(previousMonths[0]) ||
+    (monthIndex(hired) === monthIndex(previousMonths[0]) && hired.day > 1)
+  ));
+  const requestedMonths = hired
+    ? previousMonths.filter((item) => monthIndex(item) >= monthIndex(hired))
+    : previousMonths;
   const rowsByMonth = new Map(
     rows.map((row) => [monthKey(Number(row?.year), Number(row?.month)), row])
   );
-  const requestedRows = requestedMonths
+  const isConfirmed = (row) => Number.isFinite(extractConfirmedVacationPayIncome(row?.payload));
+  const confirmedRows = requestedMonths
     .map((item) => rowsByMonth.get(monthKey(item.year, item.month)))
-    .filter(Boolean);
-  const confirmedRequestedRows = requestedRows.filter((row) =>
-    Number.isFinite(extractConfirmedVacationPayIncome(row?.payload))
-  );
-
-  if (confirmedRequestedRows.length === VACATION_PAY_MONTHS_REQUIRED) {
-    return {
-      ok: true,
-      fallback: false,
-      vacationDays,
-      confirmedMonths: VACATION_PAY_MONTHS_REQUIRED,
-      requestedMonths,
-      usedRows: confirmedRequestedRows,
-      ...calculateFromRows(confirmedRequestedRows, vacationDays),
-    };
-  }
-
-  const fallbackRows = rows
-    .filter((row) => Number.isFinite(extractConfirmedVacationPayIncome(row?.payload)))
-    .sort((a, b) => Number(b.year) - Number(a.year) || Number(b.month) - Number(a.month))
-    .slice(0, VACATION_PAY_MONTHS_REQUIRED);
-
-  if (fallbackRows.length === VACATION_PAY_MONTHS_REQUIRED) {
-    return {
-      ok: true,
-      fallback: true,
-      vacationDays,
-      confirmedMonths: confirmedRequestedRows.length,
-      requestedMonths,
-      usedRows: fallbackRows,
-      ...calculateFromRows(fallbackRows, vacationDays),
-    };
-  }
-
-  return {
-    ok: false,
+    .filter(isConfirmed);
+  const status = {
     vacationDays,
-    confirmedMonths: confirmedRequestedRows.length,
+    confirmedMonths: confirmedRows.length,
+    requiredMonths: requestedMonths.length,
     requestedMonths,
-    usedRows: [],
+    shortEmployment,
+    employmentDateKnown: Boolean(hired),
   };
+
+  function resultFor(usedRows, fallback) {
+    const estimate = calculateFromRows(usedRows, vacationDays, hired);
+    return estimate
+      ? { ...status, ok: true, fallback, usedRows, ...estimate }
+      : { ...status, ok: false, reason: "no-eligible-days", usedRows: [] };
+  }
+
+  if (!requestedMonths.length) {
+    return { ...status, ok: false, reason: "no-eligible-months", usedRows: [] };
+  }
+  if (confirmedRows.length === requestedMonths.length) {
+    return resultFor(confirmedRows, false);
+  }
+
+  // Keep the existing approximate fallback for established staff. A known shorter
+  // employment period must never be filled with unrelated or unconfirmed months.
+  if (!shortEmployment) {
+    const fallbackRows = [...rowsByMonth.values()]
+      .filter((row) => isConfirmed(row) && monthIndex(row) < monthIndex({ year: baseYear, month: baseMonth }) &&
+        (!hired || monthIndex(row) >= monthIndex(hired)))
+      .sort((a, b) => monthIndex(b) - monthIndex(a))
+      .slice(0, VACATION_PAY_MONTHS_REQUIRED);
+    if (fallbackRows.length === VACATION_PAY_MONTHS_REQUIRED) {
+      return resultFor(fallbackRows, true);
+    }
+  }
+
+  return { ...status, ok: false, reason: "missing-confirmations", usedRows: [] };
+}
+
+export function vacationPayUnavailableHint(result, periodText = "") {
+  if (result?.reason === "no-eligible-months") return "Нет расчётных месяцев до месяца отпуска.";
+  if (result?.reason === "no-eligible-days") return "В расчётном периоде нет учитываемых дней.";
+  const count = `Подтверждено: ${result?.confirmedMonths ?? 0}/${result?.requiredMonths ?? VACATION_PAY_MONTHS_REQUIRED}`;
+  if (!result?.employmentDateKnown) return `${count}. Если вы работаете меньше года, укажите дату трудоустройства в профиле.`;
+  return periodText ? `${count} · ${periodText}` : count;
 }

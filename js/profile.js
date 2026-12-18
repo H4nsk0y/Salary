@@ -2188,17 +2188,18 @@ async function calculateVacationPlan() {
     }
 
     if (historyResult.status === "fulfilled" && yearMoneyVisible) {
-      const { calculateVacationPayFromHistory } = await import("./vacationPay.js?v=20261002-1");
+      const { calculateVacationPayFromHistory, vacationPayUnavailableHint } = await import("./vacationPay.js?v=20261218-1");
       const estimate = calculateVacationPayFromHistory({
         baseYear:start.getFullYear(),
         baseMonth:start.getMonth(),
         vacationDays:plan.vacationDays,
         rows:historyResult.value,
+        employmentDate:currentProfile?.employment_date,
       });
       if (vacationPayResult) {
         vacationPayResult.textContent = estimate.ok
-          ? `${formatMoney(estimate.amount)}${estimate.fallback ? " · неполный расчётный период" : ""}`
-          : `Недостаточно подтверждённых месяцев (${estimate.confirmedMonths}/12)`;
+          ? `${formatMoney(estimate.amount)}${estimate.fallback ? " · неполный расчётный период" : estimate.shortEmployment ? " · с даты приёма" : ""}`
+          : vacationPayUnavailableHint(estimate);
       }
     } else if (vacationPayResult) {
       vacationPayResult.textContent = yearMoneyVisible ? "Не удалось загрузить историю" : "Скрыто настройкой выплат";

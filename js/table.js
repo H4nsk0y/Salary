@@ -36,8 +36,8 @@ import { buildPayDifferenceInsight } from "./payDifference.js";
 import {
   calculateVacationPayFromHistory,
   countPaidVacationDays,
-  VACATION_PAY_MONTHS_REQUIRED,
-} from "./vacationPay.js?v=20261203-1";
+  vacationPayUnavailableHint,
+} from "./vacationPay.js?v=20261218-1";
 import { downloadShiftCalendar } from "./calendarExport.js";
 import { getNightSequenceDisplay, isWorkDepartureDay } from "./timesheetView.js?v=20260823-2";
 import {
@@ -1440,15 +1440,6 @@ function startPaymentCountdownTimer() {
   }, 1000);
 }
 
-function getPreviousVacationPayMonths(baseYear, baseMonth) {
-  const months = [];
-  for (let offset = VACATION_PAY_MONTHS_REQUIRED; offset >= 1; offset -= 1) {
-    const dt = new Date(baseYear, baseMonth - offset, 1);
-    months.push({ year: dt.getFullYear(), month: dt.getMonth() });
-  }
-  return months;
-}
-
 function monthKey(y, m) {
   return `${y}-${String(m).padStart(2, "0")}`;
 }
@@ -1507,15 +1498,15 @@ async function getVacationPayHistoryRows(baseYear, baseMonth) {
 }
 
 async function calculateVacationPayEstimate(baseYear, baseMonth, vacationDays) {
-  const months = getPreviousVacationPayMonths(baseYear, baseMonth);
   const rows = await getVacationPayHistoryRows(baseYear, baseMonth);
-  const requestedPeriodText = formatVacationPayPeriod(months);
   const result = calculateVacationPayFromHistory({
     baseYear,
     baseMonth,
     vacationDays,
     rows,
+    employmentDate: profileEmploymentDate,
   });
+  const requestedPeriodText = formatVacationPayPeriod(result.requestedMonths);
 
   if (!result.ok) return { ...result, periodText: requestedPeriodText };
 
@@ -1555,12 +1546,11 @@ function renderVacationPayEstimateResult(result) {
   if (!result?.ok) {
     currentVacationPayEstimate = null;
     if (vacationPayEstimateEl) {
-      vacationPayEstimateEl.textContent = "Нет 12 мес. факта";
+      vacationPayEstimateEl.textContent = "Нет расчёта";
       vacationPayEstimateEl.dataset.value = "";
     }
     if (vacationPayEstimateHint) {
-      vacationPayEstimateHint.textContent =
-        `Нужны: ${result?.periodText || "12 прошлых мес."}, есть ${result?.confirmedMonths ?? 0}/12`;
+      vacationPayEstimateHint.textContent = vacationPayUnavailableHint(result, result?.periodText);
     }
     renderPayWarnings(currentPaySummary.calculated);
     return;
@@ -1575,7 +1565,7 @@ function renderVacationPayEstimateResult(result) {
     vacationPayEstimateHint.textContent =
       result.fallback
         ? `Бета, на руки: последние 12 подтверждений, ${result.periodText}`
-        : `Бета, на руки: ${result.vacationDays} ${formatRuDays(result.vacationDays)}, ${result.periodText}`;
+        : `Бета, на руки: ${result.vacationDays} ${formatRuDays(result.vacationDays)}, ${result.periodText}${result.shortEmployment ? " · с даты приёма" : ""}`;
   }
   renderPayWarnings(currentPaySummary.calculated);
 }

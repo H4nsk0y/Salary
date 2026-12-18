@@ -145,3 +145,72 @@ test("excluded periods reduce the denominator instead of lowering average earnin
   assert.equal(result.ok, true);
   assert.ok(result.amount > oldFixedEstimate);
 });
+
+function recentHistory(startMonth = 5, endMonth = 10) {
+  return Array.from({ length: endMonth - startMonth + 1 }, (_, index) => ({
+    year: 2026,
+    month: startMonth + index,
+    payload: confirmedPayload(50_000),
+  }));
+}
+
+test("six confirmed months since hire are enough; earlier and vacation-month rows are ignored", () => {
+  const result = calculateVacationPayFromHistory({
+    baseYear: 2026, baseMonth: 11, vacationDays: 14, employmentDate: "2026-06-01",
+    rows: recentHistory(4, 11),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.fallback, false);
+  assert.equal(result.shortEmployment, true);
+  assert.equal(result.requiredMonths, 6);
+  assert.equal(result.confirmedMonths, 6);
+  assert.deepEqual(result.usedRows.map(row => row.month), [5, 6, 7, 8, 9, 10]);
+  assert.equal(result.totalIncome, 300_000);
+  assert.ok(Math.abs(result.amount - 300_000 / (6 * 29.3) * 14) < 1e-8);
+});
+
+test("mid-month hiring and leave reduce calendar days without double-counting pre-hire absences", () => {
+  const rows = recentHistory();
+  rows[0].payload = confirmedPayload(23_000, { leaveType: { 0: "not_employed", 12: "not_employed", 20: "sick" } });
+  const result = calculateVacationPayFromHistory({
+    baseYear: 2026, baseMonth: 11, vacationDays: 14, employmentDate: "2026-06-15", rows,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.totalIncome, 273_000);
+  assert.ok(Math.abs(result.totalCalendarDays - (5 * 29.3 + 15 * 29.3 / 30)) < 1e-8);
+  assert.ok(Math.abs(result.amount - 273_000 / (5 * 29.3 + 15 * 29.3 / 30) * 14) < 1e-8);
+});
+
+test("a gap after hiring is not passed off as short employment or replaced by an older confirmation", () => {
+  const rows = recentHistory(0, 11);
+  rows.splice(7, 1);
+  rows.push({ year: 2025, month: 11, payload: confirmedPayload(50_000) });
+  rows.find(row => row.month === 8).payload.paySummary.actual.confirmedAt = null;
+  const result = calculateVacationPayFromHistory({
+    baseYear: 2026, baseMonth: 11, vacationDays: 14, employmentDate: "2026-06-15", rows,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "missing-confirmations");
+  assert.equal(result.confirmedMonths, 4);
+  assert.equal(result.requiredMonths, 6);
+});
+
+test("a single earlier month can qualify across New Year, but an empty period cannot", () => {
+  const input = {
+    baseYear: 2027, baseMonth: 0, vacationDays: 5, employmentDate: "2026-12-31",
+    rows: [{ year: 2026, month: 11, payload: confirmedPayload(2000) }],
+  };
+  const result = calculateVacationPayFromHistory(input);
+  assert.equal(result.ok, true);
+  assert.equal(result.requiredMonths, 1);
+  assert.equal(result.totalCalendarDays, 29.3 / 31);
+  assert.equal(calculateVacationPayFromHistory({ ...input, employmentDate: "2027-01-01" }).reason, "no-eligible-months");
+  input.rows[0].payload.leaveType = { 30: "sick" };
+  assert.equal(calculateVacationPayFromHistory(input).reason, "no-eligible-days");
+  for (const employmentDate of [undefined, "2026-02-31"]) {
+    const unknown = calculateVacationPayFromHistory({ ...input, employmentDate });
+    assert.equal(unknown.ok, false);
+    assert.equal(unknown.requiredMonths, 12);
+    assert.equal(unknown.employmentDateKnown, false);
+  }
+});
