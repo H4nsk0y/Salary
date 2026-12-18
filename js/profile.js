@@ -2252,6 +2252,13 @@ async function refreshTimesheets() {
     return false;
   }
   if (revision !== timesheetsLoadRevision) return false;
+  const hired = parseProfileDate(currentProfile?.employment_date);
+  if (hired) {
+    const firstMonth = hired.getFullYear() * 12 + hired.getMonth();
+    // An entire pre-hire month can be saved as НТ by the timesheet.
+    // Keep the month of hire, including its pre-hire days, and leave stored rows untouched.
+    rows = rows.filter((row) => Number(row?.year) * 12 + Number(row?.month) >= firstMonth);
+  }
   if (currentProfile?.branch === CHATEAU_ALVISA_BRANCH && y === 2026) {
     rows = await Promise.all(rows.map(async (row) => {
       if (!row?.payload || !Number.isInteger(row.month) || hasDatedPay(row.payload)) return row;
@@ -2316,7 +2323,9 @@ async function refreshTimesheets() {
     empty.className = "rounded-3xl bg-slate-950/25 p-4 ring-1 ring-white/10 text-sm text-slate-300/90";
     empty.textContent = rows.length
       ? "Будущие табели появятся здесь и попадут в итоги после начала своего месяца."
-      : "Пока нет сохранённых табелей за этот год.";
+      : hired && y < hired.getFullYear()
+        ? "Табели за годы до трудоустройства не отображаются."
+        : "Пока нет сохранённых табелей за этот год.";
     timesheetsList.appendChild(empty);
     setStatus(rows.length ? "Будущие табели пока не учитываются" : "Нечего показывать", "neutral");
     return true;
