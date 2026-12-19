@@ -26,7 +26,7 @@ test('awards lab covers monthly/yearly limits, reset, rollover, mobile, tied/no 
     await page.clock.setFixedTime(new Date('2026-12-17T12:00:00+03:00'));
     await page.goto(base+'/awards-lab.html');
     await page.waitForFunction(()=>document.querySelectorAll('.awards-person').length===6);
-    await page.locator('#alvisaPageLoader').waitFor({state:'detached'});
+    await page.locator('#alvisaPageLoader').waitFor({state:'hidden'});
     assert.equal(await page.locator('.awards-department[open]').count(),0);
     await page.screenshot({path:`${process.env.TEMP}/alvisa-awards-list-desktop.png`,fullPage:true});
     const radios=page.locator('.awards-person input'),why='Всегда помогает коллегам и внимательно выполняет свою работу.';

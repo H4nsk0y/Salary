@@ -1112,6 +1112,11 @@ async function enhanceNavForProfile(header) {
       .then(({ startScreenWakeLock }) => startScreenWakeLock())
       .catch((error) => console.error("Не удалось включить удержание экрана:", error));
     void loadNotificationsWidget(header);
+    if (!header._missingRequiredProfileFields.length) {
+      void import('./features/awardReminder.js')
+        .then(({ startAwardReminder }) => startAwardReminder(profile))
+        .catch(() => {});
+    }
     void import("./idleScreenSaver.js?v=20260921-1")
       .then(({ startIdleScreenSaver }) => startIdleScreenSaver())
       .catch((error) => console.error("Не удалось запустить антивыгорание:", error));

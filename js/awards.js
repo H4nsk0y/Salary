@@ -145,6 +145,7 @@ async function init(){try{await requireSession();}catch{location.href=`login.htm
     window.addEventListener('pagehide',()=>{cleanupReveal?.();if(musicBlob)URL.revokeObjectURL(musicBlob);});
   }
   if(new URL(location.href).searchParams.get('tab')==='review')selectTab($('tabMyYear'));
+  else if(new URL(location.href).searchParams.get('tab')==='year')selectTab($('tabYear'));
   await load();
 }
 void init().catch(e=>error(awardError(e)));

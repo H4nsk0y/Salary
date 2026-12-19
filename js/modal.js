@@ -321,7 +321,9 @@ export function confirmDialog({
   cancelText = "Отмена",
   tone = "info",
   closeOnBackdrop = true,
+  signal,
 } = {}) {
+  if (signal?.aborted) return Promise.resolve(false);
   ensureModalStyles();
 
   const modalTone = normalizeTone(tone);
@@ -400,6 +402,7 @@ export function confirmDialog({
       if (settled) return;
       settled = true;
       window.removeEventListener("keydown", onKeyDown);
+      signal?.removeEventListener("abort", onAbort);
       document.body.style.overflow = previousOverflow;
       overlay.remove();
 
@@ -434,6 +437,8 @@ export function confirmDialog({
       }
     }
 
+    function onAbort() { cleanup(false); }
+
     overlay.addEventListener("mousedown", (e) => {
       if (!closeOnBackdrop || e.target !== overlay) return;
       cleanup(false);
@@ -441,6 +446,7 @@ export function confirmDialog({
     cancelBtn.addEventListener("click", () => cleanup(false));
     confirmBtn.addEventListener("click", () => cleanup(true));
     window.addEventListener("keydown", onKeyDown);
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     document.body.style.overflow = "hidden";
     document.body.appendChild(overlay);
