@@ -3058,6 +3058,12 @@ function initializeScheduleTools() {
 
 function setupScheduleTools() {
   if (departmentViewOnly) return;
+  void import('./features/timesheetExport.js').then(({initTimesheetExport})=>initTimesheetExport({
+    userId:currentProfile?.user_id,signature:currentSignature,
+    getContext:scope=>monthDataLoaded?{year,month,scope,departmentKey:managedDepartment.key,department:managedDepartment.name,
+      people:teamStates.filter(s=>s.plantScope===scope).map(s=>({name:s.name,position:s.position,tabNumber:s.tabNumber,gender:s.gender,branch:s.branch,dismissedBeforeMonth:s.dismissedBeforeMonth,
+        dayHours:[...s.dayHours],nightHours:[...s.nightHours],leaveType:[...s.leaveType],norm:personalNormHours(s).personalNorm,halfNorm:firstHalfStats(s).personalHalfNorm}))}:null,
+  })).catch(()=>setError('Не удалось подключить выгрузку Excel. Обновите страницу.'));
   initDepartmentCandidates({ departmentKey: managedDepartment.key, onAdded: () => runTimesheetTask(async () => {
     if (dirty) { setSaveStatus('Сотрудник добавлен — сохраните правки и обновите табель', 'busy'); return; }
     await loadCurrentMonth();

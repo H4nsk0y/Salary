@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build:sdk": "node scripts/build-supabase.mjs",
+    "build:excel": "node scripts/build-excel.mjs",
     "build:css": "tailwindcss -c tailwind.config.cjs -i ./styles/tailwind-input.css -o ./styles/tailwind.css --minify",
     "build:mobile": "npm run build:sdk && npm run build:css && node scripts/build-mobile.mjs",
     "cap:sync": "npm run build:mobile && cap sync android",

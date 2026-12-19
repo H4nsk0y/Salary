@@ -42,7 +42,9 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(scriptBytes('js/features/annualAwardPlayback.js') <= 5_000, 'ceremony playback exceeded 5 KB');
   assert.ok(scriptBytes('js/features/annualAwardVisuals.js') <= 10_000, 'animated ceremony scenes exceeded 10 KB');
   assert.ok(scriptBytes('js/features/timesheetMerge.js')<=7_000,'timesheet merging exceeded 7 KB');
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  assert.ok(scriptBytes('js/features/timesheetExport.js')+scriptBytes('js/features/timesheetExportModel.js')+scriptBytes('js/features/timesheetWorkbook.js')<=28_000,'optional Excel export exceeded 28 KB');
+  assert.ok(bytes('vendor/exceljs/exceljs-4.4.0.min.js')<=1_000_000,'optional pinned Excel browser bundle exceeded 1 MB');
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {
