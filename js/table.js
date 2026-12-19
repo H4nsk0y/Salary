@@ -627,6 +627,7 @@ let payPeekBtn = null;
 let moneyProfile = null;
 
 let currentLoadedPayload = null;
+let timesheetSaveBase = null;
 let currentMoneySnapshot = null;
 let currentPaySummary = createEmptyPaySummary();
 let suppressActualInputSync = false;
@@ -2731,20 +2732,23 @@ async function saveTimesheetNow() {
       syncActualStateFromInputs();
       const payload = structuredClone(currentPayload());
 
-      await saveMyTimesheetActual(
+      const saved = await saveMyTimesheetActual(
         year,
         month,
         cloneActualSummary(currentPaySummary.actual),
-        computeCurrentPaySummaryStatus()
+        computeCurrentPaySummaryStatus(),
+        timesheetSaveBase
       );
-
-      lastSavedJSON = JSON.stringify(payload);
+      const refreshed=saved?.payload?await hydrateDatedPay(saved.payload,year,month):null;
+      if(refreshed&&JSON.stringify(currentPayload())===JSON.stringify(payload)){
+        applyPayload(refreshed);timesheetSaveBase=structuredClone(saved.payload);recalcAll();lastSavedJSON=JSON.stringify(currentPayload());
+      }else{timesheetSaveBase=payload;lastSavedJSON=JSON.stringify(payload);}
       dirty = JSON.stringify(currentPayload()) !== lastSavedJSON;
       setSaveStatus(dirty ? "Есть несохраненные изменения" : "Фактические суммы сохранены", dirty ? "neutral" : "ok");
       return true;
     } catch (e) {
       setSaveStatus("Ошибка сохранения", "err");
-      setError(e?.message || "Не удалось сохранить фактические суммы.");
+      setError(/save_my_timesheet_actual_v2|PGRST202/i.test(e?.message||'')?'Для безопасного сохранения нужно выполнить SQL 095_atomic_timesheet_saves.sql.':e?.message || "Не удалось сохранить фактические суммы.");
       return false;
     }
   }
@@ -2757,11 +2761,13 @@ async function saveTimesheetNow() {
     const payload = currentPayload();
     const json = JSON.stringify(payload);
 
-    await saveTimesheet(year, month, JSON.parse(json));
-    cachePersonalTimesheet(JSON.parse(json));
-
-    lastSavedJSON = json;
-    dirty = JSON.stringify(currentPayload()) !== json;
+    const saved=await saveTimesheet(year, month, JSON.parse(json), timesheetSaveBase);
+    const refreshed=saved?.payload?await hydrateDatedPay(saved.payload,year,month):null;
+    if(refreshed&&JSON.stringify(currentPayload())===json){
+      applyPayload(refreshed);timesheetSaveBase=structuredClone(saved.payload);recalcAll();lastSavedJSON=JSON.stringify(currentPayload());
+    }else{timesheetSaveBase=JSON.parse(json);lastSavedJSON=json;}
+    cachePersonalTimesheet(saved?.payload??JSON.parse(json));
+    dirty = JSON.stringify(currentPayload()) !== lastSavedJSON;
 
     setSaveStatus(
       dirty ? "Есть несохраненные изменения" : `Сохранено: ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`,
@@ -2770,7 +2776,7 @@ async function saveTimesheetNow() {
     return true;
   } catch (e) {
     setSaveStatus("Ошибка сохранения", "err");
-    setError(e?.message || "Не удалось сохранить табель.");
+    setError(/save_my_timesheet_v2|PGRST202/i.test(e?.message||'')?'Для безопасного сохранения нужно выполнить SQL 095_atomic_timesheet_saves.sql.':e?.message || "Не удалось сохранить табель.");
     return false;
   }
 }
@@ -3486,6 +3492,7 @@ function renderInputsFromState() {
 }
 
 function applyPayload(payload) {
+  timesheetSaveBase=structuredClone(payload??null);
   currentLoadedPayload = payload ?? null;
   personalSharedMarksChanged = false;
   applyNormContextFromPayload(payload);

@@ -727,6 +727,7 @@ function createState(member) {
     tabNumber: member?.tab_number ?? "",
     sortOrder: member?.sort_order ?? null,
     updatedAt: null,
+    basePayload: null,
     dayHours: new Array(daysInMonth).fill(0),
     nightHours: new Array(daysInMonth).fill(0),
     leaveType: new Array(daysInMonth).fill(null),
@@ -1162,10 +1163,12 @@ function currentSaveItems({ changedOnly = false } = {}) {
 
   return states.map((state) => ({
     user_id: state.userId,
+    name: state.name,
     year,
     month,
     payload: currentPayloadForState(state),
     expected_updated_at: state.updatedAt,
+    base_payload: state.basePayload,
   }));
 }
 
@@ -2787,6 +2790,17 @@ async function saveAllNow({ notify = false } = {}) {
     if (items.length) {
       const savedRows = await managedSaveManyTimesheets(managedDepartment?.key, items);
       applySavedVersions(savedRows);
+      const latest=new Map((savedRows??[]).map(row=>[String(row.user_id),row.payload]));
+      for(const item of items){
+        const state=teamStates.find(s=>String(s.userId)===String(item.user_id));
+        if(state)state.basePayload=structuredClone(changeRevision===saveRevision?(latest.get(String(item.user_id))??item.payload):item.payload);
+      }
+      if(changeRevision===saveRevision&&latest.size){
+        const payloads=new Map(teamStates.map(state=>[state.userId,latest.get(String(state.userId))??currentPayloadForState(state)]));
+        applyLoadedPayloads(payloads);applyStateToDom();
+        for(let i=0;i<daysInMonth;i++)updateDayMarkClasses(i);
+        renderSharedSummary();recalcAllPeople();
+      }
     }
 
     for (const item of items) {
@@ -2859,10 +2873,10 @@ async function saveAllNow({ notify = false } = {}) {
     setSaveStatus("Ошибка сохранения", "err");
     const message = String(e?.message || "");
     setError(
-      /TIMESHEET_CONFLICT/i.test(message)
-        ? "Этот табель уже изменил другой редактор. Ваши правки не затёрты и остаются на экране. Обновите страницу, проверьте свежую версию и внесите изменения повторно."
+      /TIMESHEET_CONFLICT/i.test(message)||e?.code==='TIMESHEET_CONFLICT'
+        ? e?.conflicts?.length?message:"Этот табель уже изменил другой редактор. Ваши правки не затёрты и остаются на экране. Обновите страницу, проверьте свежую версию и внесите изменения повторно."
         : /managed_save_department_timesheets_v2|schema cache|PGRST202/i.test(message)
-          ? "В базе нужно запустить supabase-sql/052_timesheet_edit_conflicts.sql."
+          ? "В базе нужно запустить supabase-sql/095_atomic_timesheet_saves.sql."
           : /managed_save_department_timesheets/i.test(message)
             ? "В базе нужно запустить supabase-sql/043_department_timesheet_audit.sql."
             : message || "Не удалось сохранить табели."
@@ -3231,6 +3245,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
       );
       for (const state of teamStates) {
         state.updatedAt = updatedAtByUserId.get(String(state.userId)) ?? null;
+        state.basePayload=structuredClone(payloadsByUserId.get(String(state.userId))??null);
       }
       applyDismissalsBeforeMonth(previousRows);
     }

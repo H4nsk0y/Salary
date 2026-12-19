@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import {mergeTimesheet,TimesheetConflictError} from './features/timesheetMerge.js';
 
 export async function staffAwardsContext() {
   const { data, error } = await supabase.rpc('staff_awards_context'); if (error) throw error; return data;
@@ -678,25 +679,35 @@ export async function loadTimesheet(year, month) {
   return loadTimesheetPayload(userId, normalized);
 }
 
-export async function saveTimesheet(year, month, payload) {
+export async function saveTimesheet(year, month, payload, basePayload) {
   const userId = await requireUserId();
   const normalized = assertValidYearMonth(year, month);
-
-  const row = {
-    user_id: userId,
-    year: normalized.year,
-    month: normalized.month,
-    payload: payload ?? null,
-  };
-
-  const { error } = await supabase
-    .from("timesheets")
-    .upsert(row, { onConflict: "user_id,year,month" });
-
-  if (error) throw error;
+  if (basePayload === undefined) throw new Error('Сначала загрузите табель перед сохранением.');
+  const saved = await savePersonalTimesheetSafely(userId, normalized, payload, basePayload);
   timesheetPayloadPromises.delete(`${userId}:${normalized.year}:${normalized.month}`);
   clearManagedMonthReadCache(normalized.year, normalized.month);
   clearTimesheetHistoryReadCaches();
+  return saved;
+}
+
+async function savePersonalTimesheetSafely(userId, normalized, payload, basePayload, actualOnly = false) {
+  for (let attempt=0;attempt<4;attempt++) {
+    const {data:row,error:readError}=await supabase.from('timesheets').select('payload, updated_at')
+      .eq('user_id',userId).eq('year',normalized.year).eq('month',normalized.month).maybeSingle();
+    if(readError)throw readError;
+    if(basePayload!==null&&!row)throw new TimesheetConflictError([{field:'табель удалён'}]);
+    const result=mergeTimesheet(basePayload,payload,row?.payload,{actualOnly});
+    if(result.conflicts.length)throw new TimesheetConflictError(result.conflicts);
+    if(await requireUserId()!==userId)throw new Error('NO_SESSION');
+    const {data,error}=await supabase.rpc(actualOnly?'save_my_timesheet_actual_v2':'save_my_timesheet_v2',{
+      p_year:normalized.year,p_month:normalized.month,p_payload:result.payload,p_expected_payload:row?.payload??null,
+    });
+    if(error?.message?.includes('TIMESHEET_CONFLICT'))continue;
+    if(error)throw error;
+    if(!data?.payload||typeof data.payload!=='object')throw new Error('Не получено подтверждение сохранения табеля. Обновите страницу перед повторной попыткой.');
+    return {...data,merged:result.merged};
+  }
+  throw new TimesheetConflictError([{field:'табель продолжает изменяться; повторите сохранение'}]);
 }
 
 export async function listMyTimesheets(limit = 24) {
@@ -1057,21 +1068,17 @@ export async function setDepartmentMemberOrder(departmentKey, userIds) {
   if (error) throw error;
 }
 
-export async function saveMyTimesheetActual(year, month, actual, status = "draft") {
+export async function saveMyTimesheetActual(year, month, actual, status = "draft", basePayload) {
   const normalized = assertValidYearMonth(year, month);
   const userId = await requireUserId();
 
-  const { error } = await supabase.rpc("save_my_timesheet_actual", {
-    p_year: normalized.year,
-    p_month: normalized.month,
-    p_actual: actual ?? {},
-    p_status: String(status || "draft"),
-  });
-
-  if (error) throw error;
+  if (basePayload === undefined) throw new Error('Сначала загрузите табель перед сохранением факта.');
+  const payload={...basePayload,...normalized,paySummary:{...basePayload?.paySummary,actual:actual??{},status:String(status||'draft')}};
+  const saved=await savePersonalTimesheetSafely(userId,normalized,payload,basePayload,true);
   timesheetPayloadPromises.delete(`${userId}:${normalized.year}:${normalized.month}`);
   clearManagedMonthReadCache(normalized.year, normalized.month);
   clearTimesheetHistoryReadCaches();
+  return saved;
 }
 
 export async function managedLoadTimesheets(userIds, year, month) {
@@ -1128,6 +1135,7 @@ export async function managedListTimesheetsBefore(userIds, year, month) {
 }
 
 export async function managedSaveManyTimesheets(departmentKey, items) {
+  const actor = await requireUserId();
   const key = String(departmentKey ?? "").trim();
   const rows = Array.isArray(items) ? items : [];
   if (!rows.length) return;
@@ -1142,21 +1150,41 @@ export async function managedSaveManyTimesheets(departmentKey, items) {
       month: normalized.month,
       payload: item?.payload ?? null,
       expected_updated_at: item?.expected_updated_at ?? null,
+      base_payload: item?.base_payload,
     };
   });
 
-  const { data, error } = await supabase.rpc("managed_save_department_timesheets_v2", {
-    p_department_key: key,
-    p_items: normalizedRows,
-  });
-
-  if (error) throw error;
+  if(normalizedRows.some(row=>row.base_payload===undefined))throw new Error('Сначала загрузите табели перед сохранением.');
+  if(normalizedRows.some(row=>row.year!==normalizedRows[0].year||row.month!==normalizedRows[0].month))throw new Error('MIXED_TIMESHEET_PERIODS');
+  let savedVersions=null;
+  for(let attempt=0;attempt<4;attempt++){
+    const {data:latest,error:readError}=await supabase.from('timesheets').select('user_id, year, month, payload, updated_at')
+      .in('user_id',normalizedRows.map(r=>r.user_id)).eq('year',normalizedRows[0].year).eq('month',normalizedRows[0].month);
+    if(readError)throw readError;
+    const byId=new Map((latest??[]).map(row=>[String(row.user_id),row])),conflicts=[];
+    const mergedRows=normalizedRows.map(row=>{
+      const current=byId.get(String(row.user_id));
+      if(row.base_payload!==null&&!current)conflicts.push({name:row.user_id,field:'табель удалён'});
+      const result=mergeTimesheet(row.base_payload,row.payload,current?.payload,{department:true,name:rows.find(r=>r.user_id===row.user_id)?.name??''});
+      conflicts.push(...result.conflicts);
+      return {user_id:row.user_id,year:row.year,month:row.month,payload:result.payload,expected_updated_at:current?.updated_at??null,expected_payload:current?.payload??null};
+    });
+    if(conflicts.length)throw new TimesheetConflictError(conflicts);
+    if(await requireUserId()!==actor)throw new Error('NO_SESSION');
+    const {data,error}=await supabase.rpc('managed_save_department_timesheets_v2',{p_department_key:key,p_items:mergedRows});
+    if(error?.message?.includes('TIMESHEET_CONFLICT'))continue;
+    if(error)throw error;
+    if(!Array.isArray(data?.versions)||data.versions.length!==mergedRows.length)throw new Error('Не получено подтверждение сохранения всех табелей. Обновите страницу перед повторной попыткой.');
+    savedVersions=data.versions.map(version=>({...version,payload:version.payload??mergedRows.find(row=>String(row.user_id)===String(version.user_id))?.payload}));
+    break;
+  }
+  if(!savedVersions)throw new TimesheetConflictError([{field:'табели продолжают изменяться; повторите сохранение'}]);
   for (const row of normalizedRows) {
     clearManagedMonthReadCache(row.year, row.month);
     timesheetPayloadPromises.delete(`${row.user_id}:${row.year}:${row.month}`);
   }
   clearTimesheetHistoryReadCaches();
-  return Array.isArray(data?.versions) ? data.versions : [];
+  return savedVersions;
 }
 
 export async function ownerListDepartmentTimesheetAudit({

@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+test('atomic saves enforce CAS, read-only actual scope, department permissions, batch rollback and private helpers',{skip:!process.env.PGLITE_MODULE},async()=>{
+  const {PGlite}=await import(process.env.PGLITE_MODULE),db=new PGlite();
+  const owner='00000000-0000-4000-8000-000000000001',staff='00000000-0000-4000-8000-000000000002',readonly='00000000-0000-4000-8000-000000000003',foreign='00000000-0000-4000-8000-000000000004';
+  const payload={year:2026,month:11,dayHours:Array(31).fill(0),nightHours:Array(31).fill(0),leaveType:Array(31).fill(null),paySummary:{actual:{net:50000},status:'draft'},moneySnapshot:{okladSnapshot:60000}};
+  const claim=async user=>{await db.exec(`reset role;set request.jwt.claim.sub='${user}';set role authenticated;`);};
+  const get=async(user=staff)=>(await db.query('select payload,updated_at::text from public.timesheets where user_id=$1',[user])).rows[0];
+  const save=async(p,expected,actual=false)=>db.query(`select public.${actual?'save_my_timesheet_actual_v2':'save_my_timesheet_v2'}(2026,11,$1::jsonb,$2::jsonb) result`,[JSON.stringify(p),expected===null?null:JSON.stringify(expected)]);
+  try{
+    await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      create table public.profiles(user_id uuid primary key,display_name text,position text);create table public.departments(key text primary key,name text);
+      create table public.department_members(department_key text,user_id uuid);create table public.department_editors(department_key text,user_id uuid);
+      create function public.is_owner() returns boolean language sql stable as $$select auth.uid()='${owner}'::uuid$$;
+      create function public.can_edit_department(text) returns boolean language sql stable as $$select public.is_owner()$$;
+      create table public.timesheets(user_id uuid,year integer,month integer,payload jsonb,updated_at timestamptz not null default clock_timestamp(),primary key(user_id,year,month));
+      create function public.touch_timesheet() returns trigger language plpgsql as $$begin new.updated_at=clock_timestamp();return new;end$$;
+      create trigger touch before update on public.timesheets for each row execute function public.touch_timesheet();
+      grant usage on schema public,auth to authenticated;grant all on public.timesheets to authenticated;
+      insert into public.departments values('general','Отдел'),('egais','ЕГАИС');
+      insert into public.profiles values('${owner}','Овнер','owner'),('${staff}','Сотрудник','operator'),('${readonly}','ЕГАИС','operator'),('${foreign}','Другой','operator');
+      insert into public.department_members values('general','${staff}'),('egais','${readonly}');`);
+    for(const name of ['024_egais_personal_timesheet_readonly.sql','043_department_timesheet_audit.sql','052_timesheet_edit_conflicts.sql','095_atomic_timesheet_saves.sql','095_atomic_timesheet_saves.sql'])await db.exec(await readFile(new URL('../supabase-sql/'+name,import.meta.url),'utf8'));
+    for(const user of [staff,readonly])await db.query('insert into public.timesheets(user_id,year,month,payload) values($1,2026,11,$2)',[user,JSON.stringify(payload)]);
+    await claim(staff);const local=structuredClone(payload);local.dayHours[0]=11;await save(local,payload);
+    await assert.rejects(save(payload,payload),/TIMESHEET_CONFLICT/);assert.equal((await get()).payload.dayHours[0],11);
+    await assert.rejects(db.exec(`update public.timesheets set payload='{}' where user_id='${staff}'`),/permission denied/);
+    await assert.rejects(db.exec('select public.save_my_timesheet_actual(2026,11,\'{}\',\'draft\')'),/permission denied/);
+    await assert.rejects(db.exec('select public._save_my_timesheet_cas(2026,11,\'{}\',null,false)'),/permission denied/);
+    const privileges=(await db.query("select has_function_privilege('authenticated','public.managed_save_department_timesheets(text,jsonb)','execute') old,has_table_privilege('authenticated','public.timesheets','UPDATE') direct")).rows[0];assert.deepEqual(privileges,{old:false,direct:false});
+    await claim(readonly);await assert.rejects(save(payload,payload),/ACCESS_DENIED/);
+    const fact=structuredClone(payload);fact.dayHours[0]=999;fact.paySummary.actual.net=55000;
+    await save(fact,payload,true);const actualRow=await get(readonly);assert.equal(actualRow.payload.dayHours[0],0);assert.equal(actualRow.payload.paySummary.actual.net,55000);assert.deepEqual(actualRow.payload.moneySnapshot,payload.moneySnapshot);
+    await assert.rejects(save(fact,payload,true),/TIMESHEET_CONFLICT/);
+    await claim(owner);const fresh=await get(),next=structuredClone(fresh.payload);next.dayHours[1]=8;
+    const items=[{user_id:staff,year:2026,month:11,payload:next,expected_updated_at:fresh.updated_at,expected_payload:fresh.payload}];
+    const managed=items=>db.query('select public.managed_save_department_timesheets_v2(\'general\',$1::jsonb) result',[JSON.stringify(items)]);
+    const result=(await managed(items)).rows[0].result;assert.equal(result.versions[0].payload.dayHours[1],8);
+    await assert.rejects(managed(items),/TIMESHEET_CONFLICT/);
+    await assert.rejects(managed([{...items[0],expected_updated_at:undefined}]),/INVALID_EXPECTED_VERSION/);
+    const before=await get();await assert.rejects(managed([{...items[0],payload:{...next,dayHours:Array(31).fill(1)},expected_updated_at:before.updated_at,expected_payload:before.payload},{user_id:readonly,year:2026,month:11,payload,expected_updated_at:null,expected_payload:null}]),/MEMBER_NOT_FOUND/);
+    assert.deepEqual((await get()).payload,before.payload);
+    await claim(foreign);await assert.rejects(managed([{...items[0],expected_updated_at:before.updated_at}]),/ACCESS_DENIED/);
+    await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from public.department_timesheet_audit_log')).rows[0].n,1);
+    // Payload CAS is still effective on an installation without a timestamp trigger.
+    await db.exec('alter table public.timesheets disable trigger touch');
+    const frozen=await get();await db.query("update public.timesheets set payload=jsonb_set(payload,'{dayHours,2}','7') where user_id=$1",[staff]);
+    await claim(owner);await assert.rejects(managed([{...items[0],expected_updated_at:frozen.updated_at,expected_payload:frozen.payload}]),/TIMESHEET_CONFLICT/);
+  }finally{await db.close();}
+});

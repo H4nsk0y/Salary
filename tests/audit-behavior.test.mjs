@@ -149,7 +149,7 @@ test("editing during a save stays dirty and does not mutate the submitted payloa
   let cached;
   const context = vm.createContext({
     clearTimeout() {}, timesheetSaveTimer: null, personalTimesheetReadOnly: false, isDraftMode: false,
-    monthDataLoaded: true,
+    monthDataLoaded: true, timesheetSaveBase: structuredClone(data),
     year: 2026, month: 8, dirty: true, lastSavedJSON: "", setSaveStatus() {}, setError() {},
     syncActualStateFromInputs() {}, currentPayload: () => data,
     cachePersonalTimesheet(payload) { cached = payload; },
@@ -163,6 +163,24 @@ test("editing during a save stays dirty and does not mutate the submitted payloa
   assert.equal(submitted.dayHours[0], 8);
   assert.equal(cached.dayHours[0], 8);
   assert.equal(context.dirty, true);
+});
+
+test('a merged save refreshes idle inputs but never discards edits made during the request or calendar hydration',async()=>{
+  for(const phase of ['idle','request','calendar']){
+    let data={year:2026,month:11,dayHours:[8,0]},cached;
+    const request=deferred(),calendar=deferred();
+    const saved={payload:{year:2026,month:11,dayHours:[8,7]}};
+    const context=vm.createContext({structuredClone,clearTimeout(){},timesheetSaveTimer:null,personalTimesheetReadOnly:false,isDraftMode:false,
+      monthDataLoaded:true,timesheetSaveBase:structuredClone(data),year:2026,month:11,dirty:true,lastSavedJSON:'',setSaveStatus(){},setError(){},
+      syncActualStateFromInputs(){},currentPayload:()=>data,cachePersonalTimesheet(p){cached=p;},
+      applyPayload(p){data=structuredClone(p);},recalcAll(){},async saveTimesheet(){await request.promise;return saved;},async hydrateDatedPay(p){await calendar.promise;return p;}});
+    vm.runInContext(await pageFunction('js/table.js','saveTimesheetNow'),context);
+    const pending=context.saveTimesheetNow();if(phase==='request')data.dayHours[0]=11;
+    request.resolve();await Promise.resolve();await Promise.resolve();if(phase==='calendar')data.dayHours[0]=11;calendar.resolve();
+    assert.equal(await pending,true);assert.deepEqual(cached,saved.payload);
+    assert.equal(context.dirty,phase!=='idle');assert.deepEqual(data.dayHours,phase==='idle'?[8,7]:[11,0]);
+    assert.deepEqual(Array.from(context.timesheetSaveBase.dayHours),phase==='idle'?[8,7]:[8,0]);
+  }
 });
 
 test("a late department response cannot render or cache under another department", async () => {
