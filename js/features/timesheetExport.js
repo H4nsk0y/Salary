@@ -48,7 +48,7 @@ export function initTimesheetExport({getContext,signature,userId,isCurrentUser=(
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   find('[data-export-download]').addEventListener('click',async()=>{
     if(busy||!active)return;
-    const fresh=getContext(active.scope);
+    const fresh=getContext(active.scope,active.format);
     if(!isCurrentUser()||!fresh||signature()!==active.signature||fresh.year!==active.year||fresh.month!==active.month){status('Табель изменился. Закройте окно и откройте выгрузку заново.');return;}
     const buttons=dialog.querySelectorAll('button,input');busy=true;buttons.forEach(b=>b.disabled=true);status('Готовлю файл…');
     try{
@@ -62,12 +62,12 @@ export function initTimesheetExport({getContext,signature,userId,isCurrentUser=(
   });
   document.querySelectorAll('[data-timesheet-export]').forEach(button=>button.addEventListener('click',()=>{
     if(busy)return;
-    const scope=button.closest('[data-schedule-scope]')?.dataset.scheduleScope||'chateau',context=getContext(scope);
+    const scope=button.closest('[data-schedule-scope]')?.dataset.scheduleScope||'chateau',context=getContext(scope,button.dataset.timesheetExport);
     if(!context||!isCurrentUser())return;
     try{
       const model=buildTimesheetExport(context);active={format:button.dataset.timesheetExport,scope,year:context.year,month:context.month,signature:signature(),context:structuredClone(context)};
       find('#timesheetExportTitle').textContent=active.format==='hr'?'Кадровый бланк':'Табель ALVISA SALARY';
-      find('[data-export-caption]').textContent=`${context.department} · ${scope==='odyssey'?'Одиссей':'Шато'} · ${model.caption}`;
+      find('[data-export-caption]').textContent=`${context.department} · ${active.format==='salary'?'Все филиалы':scope==='odyssey'?'Одиссей':'Шато'} · ${model.caption}`;
       const warning=find('[data-export-warning]');warning.hidden=active.format!=='hr'||!model.missingTabNumbers;warning.textContent=`Не указан табельный номер у ${model.missingTabNumbers} сотрудников. В файле эти ячейки останутся пустыми.`;
       status('');dialog.showModal();
     }catch(error){active=null;status(error.message);dialog.showModal();}

@@ -7,10 +7,10 @@ import {buildTimesheetExport,exportDay,timesheetFilename} from '../js/features/t
 import {createHrWorkbook,createSalaryWorkbook} from '../js/features/timesheetWorkbook.js';
 await import('../vendor/exceljs/exceljs-4.4.0.min.js');
 const ExcelJS=globalThis.ExcelJS;
-test('download filenames use Russian periods, spaces and uppercase genitive months with safe department names',()=>{
+test('download filenames use period-specific Russian month cases and safe department names',()=>{
   assert.equal(timesheetFilename({department:'Отдел ЕГАИС',month:11,period:'half'}),'Табель отдел ЕГАИС за первую половину ДЕКАБРЯ.xlsx');
-  assert.equal(timesheetFilename({department:'Отдел ЕГАИС',month:11,period:'month'}),'Табель отдел ЕГАИС за ДЕКАБРЯ.xlsx');
-  const months=['ЯНВАРЯ','ФЕВРАЛЯ','МАРТА','АПРЕЛЯ','МАЯ','ИЮНЯ','ИЮЛЯ','АВГУСТА','СЕНТЯБРЯ','ОКТЯБРЯ','НОЯБРЯ','ДЕКАБРЯ'];
+  assert.equal(timesheetFilename({department:'Отдел ЕГАИС',month:11,period:'month'}),'Табель отдел ЕГАИС за ДЕКАБРЬ.xlsx');
+  const months=['ЯНВАРЬ','ФЕВРАЛЬ','МАРТ','АПРЕЛЬ','МАЙ','ИЮНЬ','ИЮЛЬ','АВГУСТ','СЕНТЯБРЬ','ОКТЯБРЬ','НОЯБРЬ','ДЕКАБРЬ'];
   months.forEach((month,i)=>assert.equal(timesheetFilename({department:'Цех розлива',month:i,period:'month'}),`Табель Цех розлива за ${month}.xlsx`));
   assert.doesNotMatch(timesheetFilename({department:'Отдел / склад: <ГП>\\?*\u0001',month:0}),/[<>:"/\\|?*\u0000-\u001f]/);
 });
@@ -52,32 +52,45 @@ test('both workbooks survive reopening for leap February, 30 and 31 days; preser
     for(const format of ['hr','salary']){
       const book=format==='hr'?await createHrWorkbook(ExcelJS,model,seed):createSalaryWorkbook(ExcelJS,model);
       const bytes=await book.xlsx.writeBuffer(),reopened=new ExcelJS.Workbook();await reopened.xlsx.load(bytes);
-      const sheet=reopened.getWorksheet(format==='hr'?'пример':'Табель'),row=format==='hr'?9:6,first=format==='hr'?9:6;
+      const sheet=reopened.getWorksheet(format==='hr'?'пример':'Табель'),row=format==='hr'?9:7,first=format==='hr'?9:7;
       assert.equal(sheet.getCell(row,first).value,'Я');assert.equal(sheet.getCell(row+1,first).value,11);
       assert.equal(sheet.getCell(row,first+14).value,'Н');assert.equal(sheet.getCell(row+1,first+14).value,4);assert.equal(sheet.getCell(row+2,first+14).value,2);
       assert.equal(sheet.getCell(row+1,first+15).value,period==='half'?null:7);
-      const shift=model.daysInMonth===31?1:0,total=format==='hr'?40+shift:model.daysInMonth+6;
+      const shift=model.daysInMonth===31?1:0,total=format==='hr'?40+shift:model.daysInMonth+7;
       assert.equal(sheet.getCell(row,total).result,model.people[0].half.hours);
       if(format==='salary'){
+        const bottomRow=6+model.people.length*3;
+        for(const r of [4,5,7,8,bottomRow]){
+          assert.equal(sheet.getCell(r,total+5).border.right.style,'thick');
+          assert.equal(sheet.getCell(r,total+6).border.left.style,'thick');
+        }
+        assert.equal(sheet.properties.defaultRowHeight,0);
+        assert.ok(sheet.getRow(bottomRow).height>0);assert.equal(sheet.getRow(bottomRow+1).height,undefined);
+        assert.equal(sheet.getColumn(model.daysInMonth+19).hidden,false);
+        assert.equal(sheet.getColumn(model.daysInMonth+20).hidden,true);assert.equal(sheet.getColumn(16384).hidden,true);
+        for(let c=2;c<=model.daysInMonth+19;c++)assert.equal(sheet.getCell(bottomRow,c).border.bottom.style,'medium');
         const person=model.people[0];
-        for(const [start,stats,expectedNorm] of [[total,person.half,person.halfNorm],[total+5,person.total,person.norm]]){
-          for(let c=start;c<start+5;c++)assert.equal(sheet.getCell(row,c).alignment.horizontal,'center');
-          if(start===total+5&&period==='half'){
-            for(let c=start;c<start+5;c++)assert.equal(sheet.getCell(row,c).value,null);
+        for(const [start,stats,expectedNorm] of [[total,person.half,person.halfNorm],[total+6,person.total,person.norm]]){
+          for(let c=start;c<start+6;c++)assert.equal(sheet.getCell(row,c).alignment.horizontal,'center');
+          if(start===total+6&&period==='half'){
+            for(let c=start;c<start+6;c++)assert.equal(sheet.getCell(row,c).value,null);
           }else{
             assert.equal(sheet.getCell(row,start).result,stats.hours);
             assert.equal(sheet.getCell(row,start+1).result,stats.hours-stats.night);
             assert.equal(sheet.getCell(row,start+2).result,stats.night);
             assert.equal(sheet.getCell(row,start+3).result,stats.days);
             assert.equal(sheet.getCell(row,start+4).value,expectedNorm);
+            assert.equal(sheet.getCell(row,start+5).result,Math.round((stats.hours-expectedNorm)*100)/100);
+            assert.match(sheet.getCell(row,start+5).formula,/^[A-Z]+7-[A-Z]+7$/);
             assert.match(sheet.getCell(row,start).formula,/^SUM\(/);
-            assert.match(sheet.getCell(row,start+1).formula,/^[A-Z]+6-[A-Z]+6$/);
+            assert.match(sheet.getCell(row,start+1).formula,/^[A-Z]+7-[A-Z]+7$/);
             assert.match(sheet.getCell(row,start+2).formula,/^SUM\(/);
             assert.match(sheet.getCell(row,start+3).formula,/^COUNTIF\(/);
           }
         }
-        assert.equal(sheet.getCell(4,total).value,'За 1–15 число');assert.equal(sheet.getCell(4,total+5).value,'За весь месяц');
-        assert.equal(sheet.getCell(5,total+10).value,'Комментарий');assert.equal(sheet.getCell(row,total+10).value,null);
+        assert.equal(sheet.getCell(4,total).value,'За 1–15 число');assert.equal(sheet.getCell(4,total+6).value,'За весь месяц');
+        assert.equal(sheet.getCell(5,total+5).value,'Переработка, ч');assert.equal(sheet.getCell(5,total+11).value,'Переработка, ч');
+        assert.equal(sheet.getCell(5,total+12).value,'Комментарий');assert.equal(sheet.getCell(row,total+12).value,null);
       }
       if(format==='hr'){
         for(const start of [39+shift,47+shift]){
@@ -100,19 +113,54 @@ test('both workbooks survive reopening for leap February, 30 and 31 days; preser
   }
 });
 
+test('Salary marks weekdays and all calendar days off with gold headers and softly tinted shift cells',async()=>{
+  const c=fixture();c.isHoliday=[true];c.isTransferredOff=[false,true];
+  c.people.push({...structuredClone(c.people[0]),name:'Второй Сотрудник'});
+  const b=createSalaryWorkbook(ExcelJS,buildTimesheetExport(c));
+  const reopened=new ExcelJS.Workbook();await reopened.xlsx.load(await b.xlsx.writeBuffer());const s=reopened.getWorksheet('Табель');
+  assert.equal(s.getCell('K5').value,'5\nСБ');assert.equal(s.getCell('L5').value,'6\nВС');
+  for(const col of [7,8,11,12]){
+    assert.equal(s.getCell(5,col).fill.fgColor.argb,'FFC6A15B');
+    for(let r=7;r<=9;r++)assert.equal(s.getCell(r,col).fill.fgColor.argb,'FFFAF1DC');
+    for(let r=10;r<=12;r++)assert.equal(s.getCell(r,col).fill.fgColor.argb,'FFF0E4C9');
+  }
+  assert.equal(s.getCell('I5').fill.fgColor.argb,'FF731635');assert.equal(s.getCell('I7').fill.fgColor.argb,'FFFFFFFF');
+});
+
+test('Salary expands departments and groups both plants without mixing employee formulas or changing input order',async()=>{
+  const c=fixture();c.departmentKey='warehouse';c.department='СГП';
+  const original=c.people[0];original.name='Одиссей Первый';original.plantScope='odyssey';original.dayHours[0]=8;
+  c.people.push({...structuredClone(original),name:'Шато Первый',plantScope:'chateau'},{...structuredClone(original),name:'Шато Второй',plantScope:'chateau'});
+  const model=buildTimesheetExport(c);assert.equal(model.departmentFullName,'Склад готовой продукции');
+  const book=createSalaryWorkbook(ExcelJS,model),bytes=await book.xlsx.writeBuffer();
+  const reopened=new ExcelJS.Workbook();await reopened.xlsx.load(bytes);const s=reopened.getWorksheet('Табель');
+  assert.equal(s.getCell('D5').value,'Подразделение');assert.equal(s.getCell('E5').value,'Должность');
+  assert.equal(s.getCell('B6').value,'ШАТО АЛВИСА');assert.equal(s.getCell('B13').value,'ОДИССЕЙ');
+  assert.equal(s.getCell('C7').value,'Шато Первый');assert.equal(s.getCell('C10').value,'Шато Второй');assert.equal(s.getCell('C14').value,'Одиссей Первый');
+  for(const row of [7,10,14]){
+    assert.equal(s.getCell(row,4).value,'Склад готовой продукции');
+    assert.equal(s.getCell(row,38).formula,`SUM(G${row+1}:U${row+1})`);
+    assert.equal(s.getCell(row,44).formula,`SUM(G${row+1}:AK${row+1})`);
+    assert.equal(s.getCell(row,49).formula,`AR${row}-AV${row}`);
+  }
+  for(let col=2;col<=50;col++)assert.equal(s.getCell(16,col).border.bottom.style,'medium');
+  assert.equal(c.people[0].name,'Одиссей Первый');assert.equal(s.getRow(17).height,undefined);
+  const out=join(tmpdir(),'alvisa-export-checks');await writeFile(join(out,'salary-plants.xlsx'),bytes);
+});
+
 test('Salary centers shift cells, grids the complete table only and separates employees with thicker borders',async()=>{
   const c=fixture();c.people[0].dayHours[0]=11;c.people[0].nightHours[1]=2;
   const book=createSalaryWorkbook(ExcelJS,buildTimesheetExport(c));
   const bytes=await book.xlsx.writeBuffer(),reopened=new ExcelJS.Workbook();await reopened.xlsx.load(bytes);
   const s=reopened.getWorksheet('Табель');
-  for(const a of ['F6','F7','G6','G7','G8']){
+  for(const a of ['G7','G8','H7','H8','H9']){
     assert.equal(s.getCell(a).alignment.horizontal,'center');
     for(const side of ['left','right','top','bottom'])assert.ok(['thin','medium'].includes(s.getCell(a).border[side].style));
   }
-  for(const a of ['F5','F8','H6','H7','H8','AO6'])for(const side of ['left','right','top','bottom'])assert.ok(s.getCell(a).border[side]?.style);
-  for(const a of ['B2','B3','A6','F9','AV6'])assert.deepEqual(s.getCell(a).border??{},{});
-  assert.equal(s.getCell('F8').border.bottom.style,'medium');assert.equal(s.getCell('C6').border.bottom.style,'medium');
-  assert.equal(s.getCell('AU5').value,'Комментарий');assert.equal(s.getCell('AU6').value,null);
+  for(const a of ['G5','G9','I7','I8','I9','AP7'])for(const side of ['left','right','top','bottom'])assert.ok(s.getCell(a).border[side]?.style);
+  for(const a of ['B2','B3','A7','G10','AY7'])assert.deepEqual(s.getCell(a).border??{},{});
+  assert.equal(s.getCell('G9').border.bottom.style,'medium');assert.equal(s.getCell('C7').border.bottom.style,'medium');
+  assert.equal(s.getCell('AX5').value,'Комментарий');assert.equal(s.getCell('AX7').value,null);
 });
 
 test('HR scrolls all columns, closes fifth employee border, extends title through 31 and highlights calendar days',async()=>{

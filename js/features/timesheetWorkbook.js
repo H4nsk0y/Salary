@@ -66,36 +66,54 @@ export async function createHrWorkbook(ExcelJS,model,bytes){
 
 export function createSalaryWorkbook(ExcelJS,model){
   const book=new ExcelJS.Workbook();workbookMetadata(book);const sheet=book.addWorksheet('Табель');
-  const first=6,last=first+model.daysInMonth-1,total=last+1,monthTotal=total+5,comment=total+10;
+  const first=7,last=first+model.daysInMonth-1,total=last+1,monthTotal=total+6,comment=total+12;
   sheet.getCell('B2').value='ALVISA SALARY';sheet.getCell('B2').font={name:'Georgia',size:22,color:{argb:'FF731635'}};
   sheet.getCell('B3').value=`${model.department}, ${model.caption}`;sheet.getCell('B3').font={name:'Calibri',size:11,color:{argb:'FF59616A'}};
-  const labels={2:'№',3:'Сотрудник',4:'Должность',5:'Вид времени',[comment]:'Комментарий'};
-  for(const start of [total,monthTotal])['Всего, ч','Дневные часы','Ночные часы','Дней явки','Норма, ч'].forEach((label,i)=>{labels[start+i]=label;});
+  const labels={2:'№',3:'Сотрудник',4:'Подразделение',5:'Должность',6:'Вид времени',[comment]:'Комментарий'};
+  for(const start of [total,monthTotal])['Всего, ч','Дневные часы','Ночные часы','Дней явки','Норма, ч','Переработка, ч'].forEach((label,i)=>{labels[start+i]=label;});
   for(let c=2;c<=comment;c++){
     const cell=sheet.getCell(5,c);cell.value=labels[c]??(c-first+1);cell.font={name:'Calibri',size:10,bold:true,color:{argb:'FFFFFFFF'}};
     cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF731635'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
     cell.border=gridBorder();
   }
+  for(let i=0;i<model.daysInMonth;i++){
+    const cell=sheet.getCell(5,first+i),date=new Date(Date.UTC(model.year,model.month,i+1));
+    cell.value=`${i+1}\n${date.toLocaleDateString('ru-RU',{weekday:'short',timeZone:'UTC'}).toUpperCase()}`;
+    if(model.highlightedDays[i]){
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC6A15B'}};
+      cell.font={...cell.font,color:{argb:'FF24292E'}};
+    }
+  }
   for(const [start,title] of [[total,'За 1–15 число'],[monthTotal,'За весь месяц']]){
-    sheet.mergeCells(4,start,4,start+4);const cell=sheet.getCell(4,start);
+    sheet.mergeCells(4,start,4,start+5);const cell=sheet.getCell(4,start);
     cell.value=title;cell.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};
     cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF731635'}};cell.alignment={horizontal:'center',vertical:'middle'};cell.border=gridBorder();
   }
   sheet.getRow(4).height=24;
-  sheet.getRow(5).height=32;sheet.getColumn(1).width=2;sheet.getColumn(2).width=5;sheet.getColumn(3).width=32;sheet.getColumn(4).width=25;sheet.getColumn(5).width=14;
+  sheet.getRow(5).height=38;sheet.getColumn(1).width=2;sheet.getColumn(2).width=5;sheet.getColumn(3).width=32;sheet.getColumn(4).width=35;sheet.getColumn(5).width=25;sheet.getColumn(6).width=14;
   for(let c=first;c<=last;c++)sheet.getColumn(c).width=5;
   for(let c=total;c<comment;c++)sheet.getColumn(c).width=13;
   sheet.getColumn(comment).width=32;
-  for(const [index,person] of model.people.entries()){
-    const row=6+index*3;
+  const entries=[];let nextRow=6;
+  for(const [scope,title] of [['chateau','ШАТО АЛВИСА'],['odyssey','ОДИССЕЙ']]){
+    const people=model.people.filter(person=>person.plantScope===scope);if(!people.length)continue;
+    sheet.mergeCells(nextRow,2,nextRow,comment);const heading=sheet.getCell(nextRow,2);
+    heading.value=title;heading.font={name:'Calibri',size:11,bold:true,color:{argb:'FFEAD3A5'}};
+    heading.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF24292E'}};
+    heading.alignment={horizontal:'left',vertical:'middle',indent:1};heading.border=gridBorder();sheet.getRow(nextRow++).height=25;
+    for(const person of people){entries.push({person,row:nextRow});nextRow+=3;}
+  }
+  for(const [index,{person,row}] of entries.entries()){
     for(let r=row;r<row+3;r++)for(let c=2;c<=comment;c++){
       const cell=sheet.getCell(r,c);cell.font={name:'Calibri',size:10,color:{argb:'FF24292E'}};cell.numFmt='General';
-      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:index%2?'FFF2F4F5':'FFFFFFFF'}};
+      const offDay=c>=first&&c<=last&&model.highlightedDays[c-first];
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:offDay?(index%2?'FFF0E4C9':'FFFAF1DC'):index%2?'FFF2F4F5':'FFFFFFFF'}};
       cell.alignment={vertical:'middle',horizontal:c>=first&&c<comment?'center':'left',wrapText:true};sheet.getRow(r).height=22;
     }
-    [2,3,4,...Array.from({length:11},(_,i)=>total+i)].forEach(c=>sheet.mergeCells(row,c,row+2,c));
-    sheet.getCell(row,2).value=index+1;sheet.getCell(row,3).value=person.name;sheet.getCell(row,3).font={...sheet.getCell(row,3).font,bold:true};sheet.getCell(row,4).value=person.position;
-    ['Код','Всего часов','Из них ночных'].forEach((value,i)=>{sheet.getCell(row+i,5).value=value;});
+    [2,3,4,5,...Array.from({length:13},(_,i)=>total+i)].forEach(c=>sheet.mergeCells(row,c,row+2,c));
+    sheet.getCell(row,2).value=index+1;sheet.getCell(row,3).value=person.name;sheet.getCell(row,3).font={...sheet.getCell(row,3).font,bold:true};
+    sheet.getCell(row,4).value=model.departmentFullName;sheet.getCell(row,5).value=person.position;
+    ['Код','Всего часов','Из них ночных'].forEach((value,i)=>{sheet.getCell(row+i,6).value=value;});
     person.days.forEach((day,i)=>{sheet.getCell(row,first+i).value=day.code||null;sheet.getCell(row+1,first+i).value=day.hours;sheet.getCell(row+2,first+i).value=day.night;});
     for(const [start,stats,personalNorm,length] of [[total,person.half,person.halfNorm,15],[monthTotal,person.total,person.norm,model.daysInMonth]]){
       if(start===monthTotal&&model.period==='half')continue;
@@ -105,21 +123,35 @@ export function createSalaryWorkbook(ExcelJS,model){
       sheet.getCell(row,start+2).value=sumCells(sheet,first,end,row+2,stats.night);
       formula(sheet.getCell(row,start+3),`COUNTIF(${column(first)}${row+1}:${column(end)}${row+1},">0")`,stats.days);
       sheet.getCell(row,start+4).value=personalNorm;
-      for(let c=start;c<start+5;c++){
+      if(personalNorm!==null)formula(sheet.getCell(row,start+5),`${column(start)}${row}-${column(start+4)}${row}`,Math.round((stats.hours-personalNorm)*100)/100);
+      for(let c=start;c<start+6;c++){
         const cell=sheet.getCell(row,c);cell.style=copy(cell.style);
         cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
       }
     }
     sheet.getCell(row,comment).alignment={horizontal:'left',vertical:'middle',wrapText:true};
     for(let r=row;r<row+3;r++)for(let c=2;c<=comment;c++){
-      const cell=sheet.getCell(r,c);if(cell.isMerged&&cell.master.address!==cell.address)continue;
+      const cell=sheet.getCell(r,c);cell.style=copy(cell.style);
       const border=gridBorder();
-      if(r===row)border.top={style:'medium',color:{argb:'FF707982'}};
+      if(r===row||cell.isMerged)border.top={style:'medium',color:{argb:'FF707982'}};
       if(r===row+2||cell.isMerged)border.bottom={style:'medium',color:{argb:'FF707982'}};
       cell.border=border;
     }
   }
-  sheet.views=[{state:'frozen',xSplit:5,ySplit:5,showGridLines:false}];
-  sheet.pageSetup={orientation:'landscape',paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:`B2:${column(comment)}${5+model.people.length*3}`,printTitlesRow:'2:5'};
+  const lastRow=nextRow-1;
+  const divider={style:'thick',color:{argb:'FF24292E'}};
+  for(let r=4;r<=lastRow;r++){
+    if(r>=6&&sheet.getCell(r,monthTotal).master.col===2)continue;
+    for(const [c,side] of [[monthTotal-1,'right'],[monthTotal,'left']]){
+      const cell=sheet.getCell(r,c);cell.style=copy(cell.style);cell.border={...cell.border,[side]:copy(divider)};
+    }
+  }
+  sheet.getCell(4,total).border={...sheet.getCell(4,total).border,right:copy(divider)};
+  // Hide unused rows without materializing a million empty row records.
+  sheet.properties.defaultRowHeight=0;
+  for(let r=1;r<=lastRow;r++)if(!sheet.getRow(r).height)sheet.getRow(r).height=r===2?30:18;
+  for(let c=comment+1;c<=16384;c++)sheet.getColumn(c).hidden=true;
+  sheet.views=[{state:'frozen',xSplit:6,ySplit:5,showGridLines:false}];
+  sheet.pageSetup={orientation:'landscape',paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:`B2:${column(comment)}${lastRow}`,printTitlesRow:'2:5'};
   return book;
 }
