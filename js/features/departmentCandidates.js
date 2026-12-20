@@ -8,7 +8,9 @@ const errorText = (error) => /CANDIDATE_ALREADY_ASSIGNED/.test(error?.message ||
 
 export function initDepartmentCandidates({ departmentKey, onAdded }) {
   const button = document.createElement('button');
-  button.type = 'button'; button.className = 'schedule-tools-button'; button.textContent = 'Добавить сотрудника';
+  button.type = 'button'; button.className = 'schedule-tools-button admin-icon-action';
+  button.setAttribute('aria-label', 'Добавить сотрудника');button.dataset.tooltip = 'Добавить сотрудника';
+  button.innerHTML = '<!-- Lucide user-round-plus, ISC --><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6m-3-3h6"/></svg>';
   document.getElementById('scheduleToolButtons')?.append(button);
   const dialog = document.createElement('dialog');
   dialog.className = 'timesheet-snapshot-dialog';

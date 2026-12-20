@@ -1,4 +1,4 @@
-import {buildTimesheetExport} from './timesheetExportModel.js';
+import {buildTimesheetExport,timesheetFilename} from './timesheetExportModel.js';
 import {getSession} from '../auth.js';
 
 let library;
@@ -29,8 +29,7 @@ export async function exportTimesheet(context,period,format,isAllowed=()=>true){
   if(!(await isAllowed()))throw new Error('Табель или аккаунт изменился. Откройте выгрузку заново.');
   const bytes=await workbook.xlsx.writeBuffer();
   if(!(await isAllowed()))throw new Error('Табель или аккаунт изменился. Откройте выгрузку заново.');
-  const department=String(context.departmentKey??'department').replace(/[^a-z0-9_-]/gi,'_');
-  download(bytes,`timesheet_${format}_${department}_${context.scope}_${model.year}-${String(model.month+1).padStart(2,'0')}_01-${model.end}.xlsx`);
+  download(bytes,timesheetFilename(model));
   return model;
 }
 

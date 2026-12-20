@@ -4,6 +4,11 @@ import {POSITION_OPTIONS} from './employeeProfileOptions.js';
 const positions=new Map(POSITION_OPTIONS);
 const leaveCodes={vac_paid:'ОТ',vac_unpaid:'ДО',vac_unpaid_required:'ДО',sick:'Б',edu_paid:'У',edu_unpaid:'УД',not_employed:'Х',dismissed:'Х'};
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+export function timesheetFilename(model){
+  const months=['ЯНВАРЯ','ФЕВРАЛЯ','МАРТА','АПРЕЛЯ','МАЯ','ИЮНЯ','ИЮЛЯ','АВГУСТА','СЕНТЯБРЯ','ОКТЯБРЯ','НОЯБРЯ','ДЕКАБРЯ'];
+  const department=String(model.department||'отдел').replace(/[<>:"/\\|?*\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,100).replace(/[. ]+$/g,'').replace(/^Отдел(?=\s|$)/u,'отдел')||'отдел';
+  return `Табель ${department} за ${model.period==='half'?'первую половину ':''}${months[model.month]}.xlsx`;
+}
 export function exportDay(day,night,leave){
   const type=normalizeLeaveTypeLegacy(leave);
   if(type){if(!leaveCodes[type])throw new Error(`Неизвестный код отсутствия: ${type}`);return {code:leaveCodes[type],hours:null,night:null};}
@@ -24,7 +29,11 @@ export function buildTimesheetExport(context,period='month'){
   });
   if(!people.length)throw new Error('Нет сотрудников для выгрузки.');
   if(people.some(p=>!p.name))throw new Error('У одного из сотрудников не указано ФИО.');
-  return {year,month,period,daysInMonth,end,scope:context.scope,department:String(context.department??''),people,
+  const highlightedDays=Array.from({length:daysInMonth},(_,i)=>{
+    const weekday=new Date(Date.UTC(year,month,i+1)).getUTCDay();
+    return weekday===0||weekday===6||Boolean(context.isHoliday?.[i])||Boolean(context.isTransferredOff?.[i]);
+  });
+  return {year,month,period,daysInMonth,end,highlightedDays,scope:context.scope,department:String(context.department??''),people,
     caption:`${new Date(Date.UTC(year,month,1)).toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'})}, 1–${end}`,
     missingTabNumbers:people.filter(p=>!p.tabNumber).length};
 }
