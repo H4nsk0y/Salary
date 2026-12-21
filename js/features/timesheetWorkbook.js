@@ -43,10 +43,25 @@ export async function createHrWorkbook(ExcelJS,model,bytes){
     sheet.getCell(7,9+i).value=date?date.toLocaleDateString('ru-RU',{weekday:'short',timeZone:'UTC'}).toUpperCase():null;
     sheet.getCell(8,9+i).value=date;sheet.getCell(8,9+i).numFmt='d.m.yy';
   }
-  for(const [index,person] of model.people.entries()){
-    const row=9+index*3;
+  let nextRow=9,index=0;
+  const groups=model.scope==='all'
+    ? [['ШАТО АЛВИСА',model.people.filter(person=>person.plantScope!=='odyssey')],['ОДИССЕЙ',model.people.filter(person=>person.plantScope==='odyssey')]]
+    : [[null,model.people]];
+  for(const [title,people] of groups){
+    if(!people.length)continue;
+    if(title){
+      sheet.mergeCells(nextRow,2,nextRow,lastColumn);
+      const cell=sheet.getCell(nextRow,2);cell.value=title;
+      cell.font={name:'Calibri',size:11,bold:true,color:{argb:'FFDFCA96'}};
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF25292D'}};
+      cell.alignment={horizontal:'left',vertical:'middle',indent:1};
+      cell.border={top:{style:'medium'},bottom:{style:'medium'}};
+      sheet.getRow(nextRow).height=24;nextRow++;
+    }
+    for(const person of people){
+    const row=nextRow;nextRow+=3;
     for(let r=0;r<3;r++)for(let c=1;c<=lastColumn;c++){const cell=sheet.getCell(row+r,c);cell.style=copy(styles[r][c-1]);cell.value=null;sheet.getRow(row+r).height=heights[r];}
-    for(const merge of bodyMerges){const target=merge.split(':').map(a=>{const p=parse(a);return `${column(p.col)}${p.row+index*3}`;}).join(':');sheet.mergeCells(target);}
+    for(const merge of bodyMerges){const target=merge.split(':').map(a=>{const p=parse(a);return `${column(p.col)}${p.row+row-9}`;}).join(':');sheet.mergeCells(target);}
     for(let c=2;c<=lastColumn;c++){
       const cell=sheet.getCell(row+2,c);cell.border={...copy(cell.border),bottom:{style:'thin',color:{argb:'FF222222'}}};
     }
@@ -56,8 +71,10 @@ export async function createHrWorkbook(ExcelJS,model,bytes){
       for(let r=0;r<3;r++){const cell=sheet.getCell(row+r,9+i);cell.numFmt='General';cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:model.highlightedDays[i]?'FFFFE699':'FFFFFFFF'}};cell.font={...cell.font,color:{argb:'FF222222'}};}});
     summary(sheet,39+shift,row,person.half,person.halfNorm,15);
     if(model.period==='month')summary(sheet,47+shift,row,person.total,person.norm,model.daysInMonth);
+    index++;
+    }
   }
-  const lastRow=8+model.people.length*3;
+  const lastRow=nextRow-1;
   sheet.views=[{state:'frozen',xSplit:0,ySplit:8,showGridLines:false}];
   sheet.pageSetup={...sheet.pageSetup,orientation:'landscape',paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:`B1:${column(lastColumn)}${lastRow}`,printTitlesRow:'1:8'};
   book.views=[{activeTab:book.worksheets.indexOf(sheet)}];

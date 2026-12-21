@@ -39,23 +39,35 @@ export function initTimesheetExport({getContext,signature,userId,isCurrentUser=(
     <div class="schedule-tools-body"><p data-export-caption></p><fieldset><legend>Период</legend>
     <label><input type="radio" name="exportPeriod" value="month" checked> Весь месяц</label>
     <label><input type="radio" name="exportPeriod" value="half"> Первая половина, 1–15</label></fieldset>
+    <label data-export-combine-row hidden><input type="checkbox" data-export-combine> Объединить 2 подразделения</label>
     <p data-export-warning hidden></p><p data-export-status role="status" aria-live="polite"></p>
     <button type="button" class="schedule-tools-button schedule-tools-button-primary" data-export-download>Скачать Excel</button></div>`;
   document.body.append(dialog);const find=s=>dialog.querySelector(s);
   let active=null,busy=false;
   const status=text=>{find('[data-export-status]').textContent=text;};
+  const contextForExport=()=>active?.format==='hr'&&find('[data-export-combine]').checked?active.combinedContext:active.context;
+  function preview(){
+    const context=contextForExport(),model=buildTimesheetExport(context);
+    const scope=context.scope;
+    find('[data-export-caption]').textContent=`${context.department} · ${active.format==='salary'||scope==='all'?'Все филиалы':scope==='odyssey'?'Одиссей':'Шато'} · ${model.caption} · Сотрудников: ${model.people.length}`;
+    const warning=find('[data-export-warning]');warning.hidden=active.format!=='hr'||!model.missingTabNumbers;warning.textContent=`Не указан табельный номер у ${model.missingTabNumbers} сотрудников. В файле эти ячейки останутся пустыми.`;
+  }
+  find('[data-export-combine]').addEventListener('change',()=>{
+    if(!active||busy)return;
+    try{preview();status('');}catch(error){status(error.message);}
+  });
   find('[data-close]').addEventListener('click',()=>{if(!busy)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   find('[data-export-download]').addEventListener('click',async()=>{
     if(busy||!active)return;
-    const fresh=getContext(active.scope,active.format);
+    const context=contextForExport(),fresh=getContext(context.scope,active.format);
     if(!isCurrentUser()||!fresh||signature()!==active.signature||fresh.year!==active.year||fresh.month!==active.month){status('Табель изменился. Закройте окно и откройте выгрузку заново.');return;}
     const buttons=dialog.querySelectorAll('button,input');busy=true;buttons.forEach(b=>b.disabled=true);status('Готовлю файл…');
     try{
-      const period=find('input:checked').value,model=buildTimesheetExport(active.context,period);
+      const period=find('input[name=exportPeriod]:checked').value,model=buildTimesheetExport(context,period);
       const allowed=async()=>isCurrentUser()&&signature()===active.signature&&(!userId||(await getSession())?.user?.id===userId);
       if(!(await allowed()))throw new Error('Аккаунт изменился. Обновите страницу.');
-      await exportTimesheet(active.context,period,active.format,allowed);
+      await exportTimesheet(context,period,active.format,allowed);
       status(`Файл готов. Сотрудников: ${model.people.length}. Период: 1–${model.end}.`);
     }catch(error){status(error?.message||'Не удалось сформировать Excel. Табель не изменён.');}
     finally{busy=false;buttons.forEach(b=>b.disabled=false);}
@@ -65,10 +77,16 @@ export function initTimesheetExport({getContext,signature,userId,isCurrentUser=(
     const scope=button.closest('[data-schedule-scope]')?.dataset.scheduleScope||'chateau',context=getContext(scope,button.dataset.timesheetExport);
     if(!context||!isCurrentUser())return;
     try{
-      const model=buildTimesheetExport(context);active={format:button.dataset.timesheetExport,scope,year:context.year,month:context.month,signature:signature(),context:structuredClone(context)};
+      buildTimesheetExport(context);active={format:button.dataset.timesheetExport,scope,year:context.year,month:context.month,signature:signature(),context:structuredClone(context)};
+      if(active.format==='hr'){
+        const combined=getContext('all','hr');
+        if(!combined||combined.year!==active.year||combined.month!==active.month)throw new Error('Не удалось получить табели обоих подразделений. Обновите месяц.');
+        active.combinedContext=structuredClone(combined);
+      }
+      find('[data-export-combine]').checked=false;
+      find('[data-export-combine-row]').hidden=active.format!=='hr';
       find('#timesheetExportTitle').textContent=active.format==='hr'?'Кадровый бланк':'Табель ALVISA SALARY';
-      find('[data-export-caption]').textContent=`${context.department} · ${active.format==='salary'?'Все филиалы':scope==='odyssey'?'Одиссей':'Шато'} · ${model.caption}`;
-      const warning=find('[data-export-warning]');warning.hidden=active.format!=='hr'||!model.missingTabNumbers;warning.textContent=`Не указан табельный номер у ${model.missingTabNumbers} сотрудников. В файле эти ячейки останутся пустыми.`;
+      preview();
       status('');dialog.showModal();
     }catch(error){active=null;status(error.message);dialog.showModal();}
   }));

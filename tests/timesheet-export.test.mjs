@@ -26,6 +26,31 @@ test('HR uses total calendar-date hours with nights as a subset, never a second 
   assert.equal(exportDay(0,0,'vac_unpaid').code,'ДО');assert.equal(exportDay(0,0,'not_employed').code,'Х');
   assert.throws(()=>exportDay(20,7,null));assert.throws(()=>exportDay('bad',0,null));assert.throws(()=>exportDay(0,0,'unknown'));
 });
+
+test('combined HR keeps five existing employees and a new Odyssey employee in distinct blocks with correct formulas',async()=>{
+  const template=await readFile(new URL('../vendor/templates/hr-timesheet-v1.xlsx',import.meta.url));
+  for(const [year,month] of [[2024,1],[2026,3],[2026,11]])for(const period of ['month','half']){
+    const context=fixture(year,month,'all'),original=context.people[0];
+    context.people=[{...structuredClone(original),name:'Новый сотрудник Одиссея',plantScope:'odyssey',branch:'contract_odyssey'},
+      ...Array.from({length:5},(_,i)=>({...structuredClone(original),name:`Сотрудник Шато ${i+1}`,plantScope:'chateau'})),
+      {...structuredClone(original),name:'Уволен до месяца',dismissedBeforeMonth:true,plantScope:'odyssey'}];
+    context.people[0].dayHours[20]=11;context.people[0].leaveType[23]='sick';
+    context.people[1].dayHours[1]=4;context.people[1].nightHours[1]=7;
+    const before=structuredClone(context),model=buildTimesheetExport(context,period),book=await createHrWorkbook(ExcelJS,model,template);
+    const reopened=new ExcelJS.Workbook();await reopened.xlsx.load(await book.xlsx.writeBuffer());const sheet=reopened.getWorksheet('пример');
+    assert.equal(model.people.length,6);assert.deepEqual(context,before);
+    assert.equal(sheet.getCell('B9').value,'ШАТО АЛВИСА');assert.equal(sheet.getCell('B25').value,'ОДИССЕЙ');
+    for(let i=0;i<5;i++){assert.equal(sheet.getCell(10+i*3,3).value,`Сотрудник Шато ${i+1}`);assert.equal(sheet.getCell(10+i*3,2).value,i+1);}
+    assert.equal(sheet.getCell('C26').value,'Новый сотрудник Одиссея');assert.equal(sheet.getCell('B26').value,6);
+    assert.equal(sheet.getCell('AC27').value,period==='month'?11:null);
+    assert.equal(sheet.getCell('AF26').value,period==='month'?'Б':null);
+    const shift=model.daysInMonth===31?1:0;
+    assert.equal(sheet.getCell(26,40+shift).formula,'SUM(I27:W27)');
+    assert.equal(sheet.getCell(26,48+shift).formula,period==='month'?`SUM(I27:${model.daysInMonth===31?'AM':model.daysInMonth===30?'AL':'AK'}27)`:undefined);
+    assert.equal(sheet.getCell('C28').border.bottom.style,'thin');assert.match(sheet.pageSetup.printArea,/28$/);
+    assert.equal(sheet.getCell('H5').value,null);
+  }
+});
 test('half-month cuts a night at midnight on the 15th and excludes all later hours and codes',()=>{
   const context=fixture(),p=context.people[0];p.dayHours[14]=2;p.nightHours[14]=2;p.dayHours[15]=2;p.nightHours[15]=5;p.leaveType[18]='sick';
   const half=buildTimesheetExport(context,'half');assert.equal(half.people[0].total.hours,4);assert.equal(half.people[0].total.night,2);assert.equal(half.people[0].days[15].hours,null);assert.equal(half.people[0].days[18].code,'');
