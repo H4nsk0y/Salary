@@ -31,6 +31,8 @@ test('snapshot dialogs and combined schedules work at desktop and mobile sizes w
     await page.goto(base + '/admin.html');
     await page.evaluate(async () => {
       document.querySelector('#alvisaPageLoader').remove();
+      // These controls are intentionally hidden in production; exercise retained logic only in this fixture.
+      document.querySelectorAll('[data-schedule-tool="odysseyChateau3"], [data-schedule-tool="odysseyChateau4"]').forEach(button => { button.hidden = false; });
       const { initAdminScheduleTools } = await import('/js/features/adminScheduleTools.js');
       const { initAdminTimesheetSnapshots } = await import('/js/features/adminTimesheetSnapshots.js');
       const { planSnapshotRestore } = await import('/js/features/timesheetSnapshots.js');

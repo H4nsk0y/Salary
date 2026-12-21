@@ -431,6 +431,7 @@ function createProductionSecondFloor() {
 }
 
 export function createEnterpriseMap3d({ canvas, labelLayer, onBuildingSelect, onDepartmentSelect, onLevelSelect }) {
+  let contextLost = false;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:"high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -713,7 +714,7 @@ export function createEnterpriseMap3d({ canvas, labelLayer, onBuildingSelect, on
   }
 
   function render(timestamp = performance.now()) {
-    if (!active) return;
+    if (!active || contextLost || document.hidden) { frameId = 0; return; }
     if (animation) {
       const elapsed = Math.min(1, (timestamp - animation.startedAt) / animation.duration);
       const eased = easeInOutCubic(elapsed);
@@ -732,6 +733,7 @@ export function createEnterpriseMap3d({ canvas, labelLayer, onBuildingSelect, on
   }
 
   function animateCamera(toPosition, toTarget, duration) {
+    if (contextLost) { camera.position.copy(toPosition); camera.lookAt(toTarget); return Promise.resolve(); }
     if (animation) animation.resolve();
     return new Promise((resolve) => {
       const direction = new THREE.Vector3();
@@ -822,7 +824,7 @@ export function createEnterpriseMap3d({ canvas, labelLayer, onBuildingSelect, on
 
   function setActive(nextActive) {
     active = Boolean(nextActive);
-    if (active) {
+    if (active && !contextLost && !document.hidden) {
       resize();
       cancelAnimationFrame(frameId);
       frameId = requestAnimationFrame(render);
@@ -873,6 +875,29 @@ export function createEnterpriseMap3d({ canvas, labelLayer, onBuildingSelect, on
   }
 
   window.addEventListener("resize", resize);
+  const fallback = document.createElement('div');
+  fallback.hidden = true;
+  fallback.style.cssText = 'position:absolute;inset:10%;z-index:5;padding:20px;background:#15191d;color:#f1eee8;overflow:auto;border:1px solid #41464b;border-radius:6px';
+  const fallbackTitle = document.createElement('p');fallbackTitle.textContent='3D временно недоступно';fallback.append(fallbackTitle);
+  for (const building of BUILDINGS) {
+    const button=document.createElement('button');button.type='button';button.textContent=building.label;
+    button.style.cssText='display:block;margin:12px 0;padding:12px;border:1px solid #c6a15b;border-radius:5px;background:#0b0d0f;color:#dfc487';
+    button.addEventListener('click',()=>onBuildingSelect?.(building.id));fallback.append(button);
+  }
+  canvas.parentElement.append(fallback);
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();contextLost=true;cancelAnimationFrame(frameId);frameId=0;
+    if(animation){animation.resolve();animation=null;}
+    fallback.hidden=false;
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    contextLost=false;fallback.hidden=true;resize();
+    if(active&&!document.hidden){cancelAnimationFrame(frameId);frameId=requestAnimationFrame(render);}
+  });
+  document.addEventListener('visibilitychange',()=>{
+    cancelAnimationFrame(frameId);frameId=0;
+    if(active&&!document.hidden&&!contextLost)frameId=requestAnimationFrame(render);
+  });
   resize();
   renderer.render(scene, camera);
   return { setActive, setStaffingState, focusBuilding, focusDepartment, enterProductionInterior, enterProductionSecondFloor, resetProductionInterior, resetView, resize };

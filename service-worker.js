@@ -5,7 +5,7 @@ const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = new URL("./offline.html", self.registration.scope).href;
 const CORE_ASSETS = [
   OFFLINE_URL,
-  new URL("./js/offline.js?v=20261203-1", self.registration.scope).href,
+  new URL("./js/offline.js?v=20261221-1", self.registration.scope).href,
   new URL("./js/features/offlineTimesheets.js", self.registration.scope).href,
   new URL("./js/features/timesheetValues.js", self.registration.scope).href,
   new URL("./js/features/employeeProfileOptions.js", self.registration.scope).href,

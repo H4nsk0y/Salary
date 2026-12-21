@@ -7,6 +7,7 @@ import {
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import { setUiStatus } from "./uiStatus.js";
+import { createEmployeeSearchIndex, employeeSearchWords, matchesEmployeeSearch } from './features/employeeSearch.js';
 import { buildClientErrorsCsv, classifyClientError } from "./clientErrorInsights.js";
 
 document.body.classList.add("is-loaded");
@@ -402,8 +403,7 @@ function syncUrl() {
   window.history.replaceState({}, "", url);
 }
 
-function getSearchBlob(row) {
-  return [
+const getSearchBlob = createEmployeeSearchIndex(row => [
     row?.user_id,
     row?.display_name,
     row?.position,
@@ -412,14 +412,11 @@ function getSearchBlob(row) {
     row?.department_name,
     row?.year,
     MONTHS[Number(row?.month)],
-  ]
-    .join(" ")
-    .toLowerCase();
-}
+  ]);
 
 function currentClientFilters() {
   return {
-    search: String(searchInput?.value || "").trim().toLowerCase(),
+    search: employeeSearchWords(searchInput?.value),
     month: String(monthFilter?.value || ""),
     feature: String(featureFilter?.value || "all"),
     metric: getMetric(),
@@ -431,7 +428,7 @@ function applyFilters() {
 
   filteredRows = rows.filter((row) => {
     if (filters.month !== "" && String(row?.month) !== filters.month) return false;
-    if (filters.search && !getSearchBlob(row).includes(filters.search)) return false;
+    if (!matchesEmployeeSearch(getSearchBlob(row), filters.search)) return false;
 
     if (filters.feature === "large_diff" && !isLargeDiff(row, filters.metric)) return false;
     if (filters.feature === "holiday" && !hasHoliday(row)) return false;
@@ -716,7 +713,9 @@ function createTimesheetCell(row) {
   return cell;
 }
 
+let tableRenderRevision = 0;
 function renderTable() {
+  const revision = ++tableRenderRevision;
   const metric = getMetric();
   const sorted = [...filteredRows].sort((a, b) => {
     const aDiff = Math.abs(getMetricDiff(a, metric) ?? 0);
@@ -743,8 +742,11 @@ function renderTable() {
     tableCount.textContent = `Показано ${sorted.length} строк, сравнимых по показателю: ${comparable}`;
   }
 
-  const fragment = document.createDocumentFragment();
-  for (const row of sorted) {
+  let offset = 0;
+  function appendChunk() {
+    if (revision !== tableRenderRevision) return;
+    const fragment = document.createDocumentFragment();
+    for (const row of sorted.slice(offset,offset+100)) {
     const tr = document.createElement("tr");
     tr.className = "transition-colors hover:bg-white/[0.03]";
     tr.append(
@@ -758,9 +760,12 @@ function renderTable() {
       createTimesheetCell(row)
     );
     fragment.appendChild(tr);
+    }
+    offset += 100;
+    analyticsBody?.appendChild(fragment);
+    if (offset < sorted.length) setTimeout(appendChunk,0);
   }
-
-  analyticsBody?.appendChild(fragment);
+  appendChunk();
 }
 
 function updateFilterHint() {
@@ -867,7 +872,9 @@ function bindEvents() {
   monthFilter?.addEventListener("change", renderAll);
   metricSelect?.addEventListener("change", renderAll);
   featureFilter?.addEventListener("change", renderAll);
-  searchInput?.addEventListener("input", renderAll);
+  let searchTimer;
+  searchInput?.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderAll, 150); });
+  window.addEventListener('pagehide', () => clearTimeout(searchTimer));
 }
 
 (async () => {

@@ -197,9 +197,15 @@ test("budget desktop/mobile, cloud compatibility, mutations, conflict and access
       await page.locator('[name="amount"]').fill("1000");
       await page.evaluate(() => { window.__budgetFixture.revision++; window.__budgetFixture.state.records[0].amount = 20000000; });
       await page.locator("#submit").click();
-      await page.waitForFunction(() => document.querySelector("#error").textContent.includes("другой вкладке"));
+      await page.waitForFunction(() => document.querySelector("#error").textContent.includes("другом устройстве"));
       assert.equal(await page.evaluate(() => window.__budgetFixture.writes), 0);
       assert.equal(number(await page.locator("#current").innerText()), "199500");
+      assert.equal(await page.locator('[name="amount"]').inputValue(), '1000');
+      assert.equal(await page.locator('#dialog').evaluate(node => node.open), true);
+      await page.locator('#submit').click();
+      await page.locator('#dialog').waitFor({state:'hidden'});
+      assert.equal(await page.evaluate(() => window.__budgetFixture.writes), 1);
+      assert.equal(number(await page.locator('#current').innerText()), '198500');
       await page.close();
     });
     await t.test("first checkpoint creates an empty cloud budget without importing local Finance", async () => {
@@ -216,6 +222,19 @@ test("budget desktop/mobile, cloud compatibility, mutations, conflict and access
       assert.equal(saved.state.people, 2);
       assert.equal(saved.state.daily, 0);
       assert.equal(saved.state.records.length, 1);
+      await page.close();
+    });
+    await t.test('archive conflict preserves the edit and retries against the fresh revision without losing other changes', async()=>{
+      const {page}=await open(fixture(),440,'/budget-archive.html?view=all');await loaded(page);
+      await page.locator('#archiveRows summary').first().click();
+      await page.locator('#archiveRows').getByRole('button',{name:'Изменить',exact:true}).click();
+      await page.locator('#archiveAmount').fill('1000');
+      await page.evaluate(()=>{window.__budgetFixture.revision++;window.__budgetFixture.state.records[0].amount=20000000;});
+      await page.locator('#submit').click();await page.waitForFunction(()=>document.querySelector('#error').textContent.includes('другом устройстве'));
+      assert.equal(await page.locator('#archiveAmount').inputValue(),'1000');
+      assert.equal(await page.evaluate(()=>window.__budgetFixture.writes),0);
+      await page.locator('#submit').click();await page.locator('#dialog').waitFor({state:'hidden'});
+      assert.deepEqual(await page.evaluate(()=>[window.__budgetFixture.writes,window.__budgetFixture.state.records.find(row=>row.id==='balance').amount,window.__budgetFixture.state.records.find(row=>row.id==='expense').amount]),[1,20000000,100000]);
       await page.close();
     });
     await t.test("manual payday amount and date remain after refresh", async () => {
@@ -484,7 +503,7 @@ test("budget desktop/mobile, cloud compatibility, mutations, conflict and access
       await page.locator('#submit').click();
       await page.locator('#dialog').waitFor({ state: 'hidden' });
       assert.equal(number(await page.locator('#monthTotal').innerText()), '600');
-      await page.locator('#archiveRows summary').click();
+      assert.equal(await page.locator('#archiveRows details').evaluate(node => node.open), true);
       await page.locator('#archiveRows').getByRole('button', { name: 'Вернуть на главную', exact: true }).click();
       await page.waitForFunction(() => !document.querySelector('#archiveRows details'));
       assert.equal(await page.evaluate(() => window.__budgetFixture.state.records[1].archived), false);
@@ -620,6 +639,7 @@ test("budget desktop/mobile, cloud compatibility, mutations, conflict and access
       assert.ok((await page.locator('#reserve').boundingBox()).y >= 65);
       await page.goto(base + '/updates.html');
       const release = page.locator('.updates-list article').filter({ hasText: 'Обновление 41.0' });
+      await release.evaluate(node => {const archive=node.closest('details');if(archive)archive.open=true;});
       assert.match(await release.innerText(), /Обновление 41\.0/);
       assert.match(await release.innerText(), /активной разработки/);
       assert.equal(await release.locator('a[href="budget-help.html"]').count(), 1);

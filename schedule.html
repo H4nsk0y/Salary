@@ -431,9 +431,13 @@
         min-height: 72px;
       }
     }
+    .schedule-branch-title { margin:12px 0 0; padding-bottom:8px; border-bottom:1px solid #34383d; color:#dfc487; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+    .schedule-branch { min-width:0; grid-column:1 / -1; }
+    .schedule-branch-people { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; }
+    .schedule-branch-title + .schedule-branch-people { margin-top:12px; }
   </style>
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
-  <link rel="stylesheet" href="./styles/desktop-workspace.css?v=20261122-1" />
+  <link rel="stylesheet" href="./styles/desktop-workspace.css?v=20261221-2" />
 </head>
 
 <body class="schedule-page min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/40 selection:text-white" data-desktop-workspace="schedule">
@@ -513,6 +517,6 @@
   </main>
 
 <script type="module" src="./js/nav.js?v=20261203-3"></script>
-  <script type="module" src="./js/schedule.js?v=20261002-1"></script>
+  <script type="module" src="./js/schedule.js?v=20261221-3"></script>
 </body>
 </html>

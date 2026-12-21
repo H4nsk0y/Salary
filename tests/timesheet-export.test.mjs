@@ -59,6 +59,8 @@ test('both workbooks survive reopening for leap February, 30 and 31 days; preser
       const shift=model.daysInMonth===31?1:0,total=format==='hr'?40+shift:model.daysInMonth+7;
       assert.equal(sheet.getCell(row,total).result,model.people[0].half.hours);
       if(format==='salary'){
+        assert.equal(sheet.pageSetup.scale,85);assert.equal(sheet.pageSetup.fitToPage,false);
+        assert.equal(sheet.pageSetup.printTitlesColumn,'B:C');
         const bottomRow=6+model.people.length*3;
         for(const r of [4,5,7,8,bottomRow]){
           assert.equal(sheet.getCell(r,total+5).border.right.style,'thick');
@@ -161,6 +163,16 @@ test('Salary centers shift cells, grids the complete table only and separates em
   for(const a of ['B2','B3','A7','G10','AY7'])assert.deepEqual(s.getCell(a).border??{},{});
   assert.equal(s.getCell('G9').border.bottom.style,'medium');assert.equal(s.getCell('C7').border.bottom.style,'medium');
   assert.equal(s.getCell('AX5').value,'Комментарий');assert.equal(s.getCell('AX7').value,null);
+});
+
+test('print pagination keeps employee blocks together with readable scale and repeated identity columns',async()=>{
+  const c=fixture(),person=c.people[0];
+  c.people=Array.from({length:36},(_,i)=>({...structuredClone(person),name:`Сотрудник ${i+1} Проверочный Оченьдлинноеотчество`,position:'Старший оператор единой государственной автоматизированной информационной системы',plantScope:i<24?'chateau':'odyssey'}));
+  const b=createSalaryWorkbook(ExcelJS,buildTimesheetExport(c)),s=b.getWorksheet('Табель');
+  assert.ok(s.rowBreaks.length>0);
+  const allowed=new Set([5,78,...Array.from({length:24},(_,i)=>9+i*3),...Array.from({length:12},(_,i)=>82+i*3)]);
+  for(const br of s.rowBreaks)assert.ok(allowed.has(br.id),`Break inside employee at ${br.id}`);
+  const bytes=await b.xlsx.writeBuffer();await writeFile(join(tmpdir(),'alvisa-export-checks','salary-print.xlsx'),bytes);
 });
 
 test('HR scrolls all columns, closes fifth employee border, extends title through 31 and highlights calendar days',async()=>{

@@ -4,10 +4,16 @@ import { leaveTypeToCode } from "./timesheetValues.js";
 const PREFIX = "alvisa.readonly-timesheet.v1:";
 const AUTH_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
 const MAX_AGE = 14 * 86400000;
+const storageKeys = () => Array.from({length:localStorage.length}, (_,index) => localStorage.key(index)).filter(Boolean);
 
 export function offlineUserId() {
   try { return JSON.parse(localStorage.getItem(AUTH_KEY))?.user?.id || null; }
   catch { return null; }
+}
+
+export function clearOfflineTimesheets(userId) {
+  if (!userId) return;
+  try { for (const key of storageKeys()) if (key.startsWith(`${PREFIX}${userId}:`)) localStorage.removeItem(key); } catch { /* Optional local cache. */ }
 }
 
 export function saveOfflineTimesheet({ userId, page, departmentKey = "", title, year, month, rows }) {
@@ -20,7 +26,14 @@ export function saveOfflineTimesheet({ userId, page, departmentKey = "", title, 
         ? leaveTypeToCode(row.leaveType[i], "") : String(row.dayHours?.[i] || "")),
       night: Array.from({ length: days }, (_, i) => String(row.nightHours?.[i] || "")),
     })) };
-  try { localStorage.setItem(`${PREFIX}${userId}:${page}`, JSON.stringify(snapshot)); }
+  try {
+    const key = `${PREFIX}${userId}:${page}:${encodeURIComponent(departmentKey)}:${year}:${month}`;
+    localStorage.setItem(key, JSON.stringify(snapshot));
+    const keys = storageKeys().filter(name => name.startsWith(`${PREFIX}${userId}:`));
+    const retained = keys.map(name => { try { return {key:name, time:Date.parse(JSON.parse(localStorage.getItem(name))?.savedAt)}; } catch { return {key:name,time:0}; } })
+      .sort((a,b) => b.time - a.time || Number(b.key === key) - Number(a.key === key));
+    retained.forEach((entry,index) => { if (!Number.isFinite(entry.time) || Date.now()-entry.time>MAX_AGE || index>=12) localStorage.removeItem(entry.key); });
+  }
   catch { /* Full storage must never affect loading or saving the real timesheet. */ }
 }
 
@@ -28,7 +41,12 @@ export function loadOfflineTimesheet(page, { departmentKey = "", year, month } =
   const userId = offlineUserId();
   if (!userId || !["table", "admin"].includes(page)) return null;
   try {
-    const snapshot = JSON.parse(localStorage.getItem(`${PREFIX}${userId}:${page}`));
+    const candidates = storageKeys().filter(key => key === `${PREFIX}${userId}:${page}` || key.startsWith(`${PREFIX}${userId}:${page}:`))
+      .map(key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } })
+      .filter(snapshot => snapshot && (!departmentKey || snapshot.departmentKey === departmentKey) &&
+        (year == null || snapshot.year === Number(year)) && (month == null || snapshot.month === Number(month)))
+      .sort((a,b) => Date.parse(b.savedAt)-Date.parse(a.savedAt));
+    const snapshot = candidates.find(row => {const age=Date.now()-Date.parse(row.savedAt);return Number.isFinite(age)&&age>=0&&age<=MAX_AGE&&Array.isArray(row.rows);});
     const age = Date.now() - Date.parse(snapshot?.savedAt);
     if (!snapshot || !Number.isFinite(age) || age < 0 || age > MAX_AGE || !Array.isArray(snapshot.rows)) return null;
     if (departmentKey && snapshot.departmentKey !== departmentKey) return null;
@@ -63,7 +81,9 @@ export function offerOfflineTimesheet(loader) {
   const link = document.createElement("a");
   link.dataset.offlineTimesheet = "true";
   link.className = "alvisa-page-loader-retry";
-  link.href = `offline.html?timesheet=${page}&saved=${encodeURIComponent(snapshot.savedAt)}`;
+  const target = new URL('offline.html', location.href);
+  for (const [key,value] of Object.entries({timesheet:page,saved:snapshot.savedAt,department:snapshot.departmentKey,year:snapshot.year,month:snapshot.month})) target.searchParams.set(key,value);
+  link.href = target.href;
   link.textContent = `Открыть копию от ${new Date(snapshot.savedAt).toLocaleString("ru-RU")} · только чтение`;
   loader.querySelector(".alvisa-page-loader-inner")?.append(link);
 }

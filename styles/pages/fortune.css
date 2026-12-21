@@ -6,6 +6,18 @@ body { margin:0; background:#0b0d0f; color:#f1eee8; font-family:Inter,system-ui,
 .fortune-heading h1 { margin:0; font:36px/1.2 Anticva,serif; }
 .fortune-heading a { color:#b6bcc2; font-size:13px; }
 .fortune-heading a:hover { color:#e4c487; }
+.fortune-links { display:flex; flex-wrap:wrap; gap:12px 20px; justify-content:flex-end; }
+.picker-form { display:grid; gap:16px; max-width:650px; margin:32px auto; }
+.picker-form label { display:grid; gap:10px; font-size:14px; color:#b6bcc2; }
+.picker-form textarea { width:100%; min-height:260px; resize:vertical; border:1px solid #41464b; border-radius:6px; padding:16px; background:#15191d; color:#f1eee8; font:16px/1.6 Inter,system-ui,sans-serif; }
+.picker-form button { min-height:46px; border:1px solid #a34a67; border-radius:6px; padding:12px 20px; color:#fff; background:#7a1638; font:600 14px Inter,system-ui,sans-serif; cursor:pointer; }
+.picker-form :focus-visible { outline:2px solid #c6a15b; outline-offset:3px; }
+.picker-error { color:#ef9cae; min-height:24px; margin:0; font-size:14px; }
+.picker-result { min-height:80px; margin:24px auto; max-width:650px; overflow-wrap:anywhere; text-align:center; font:32px/1.4 Anticva,serif; color:#e4c487; }
+.picker-result.is-picked { animation:picker-reveal .4s ease-out; }
+@keyframes picker-reveal { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:600px) { .fortune-heading { flex-wrap:wrap; } .fortune-links { justify-content:flex-start; } }
+@media(prefers-reduced-motion:reduce) { .picker-result.is-picked { animation:none; } }
 .fortune-scene { width:100%; height:min(52dvh,480px); min-height:260px; position:relative; }
 .fortune-scene canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y; }
 .fortune-scene canvas:active { cursor:grabbing; }

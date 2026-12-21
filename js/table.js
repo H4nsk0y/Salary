@@ -2270,22 +2270,40 @@ function applyAlternativeDayClasses(element, index, presentation) {
   element.classList.toggle("is-rest", Boolean(presentation.isRest));
 }
 
+let calendarViewKey = "", agendaViewKey = "";
+const calendarDayNodes = new Map(), agendaDayNodes = new Map();
+function reconcileTimesheetNodes(parent, nodes) {
+  const wanted = new Set(nodes);
+  for (const child of [...parent.childNodes]) if (!wanted.has(child)) child.remove();
+  nodes.forEach((node, index) => {
+    if (parent.childNodes[index] !== node) parent.insertBefore(node, parent.childNodes[index] || null);
+  });
+}
+function alternativeDayKey(index, presentation) {
+  return JSON.stringify([presentation, Boolean(isShortDay[index]), Boolean(isHoliday[index]), Boolean(isTransferredOff[index]),
+    isCurrentCalendarDay(index), showWorkDepartureDaysOnly, isWorkDepartureDay(dayHours, nightHours, leaveType, index)]);
+}
 function renderCalendarTimesheet() {
   if (!timesheetCalendarGrid) return;
   calendarTimesheetView?.classList.toggle("is-work-filtered", showWorkDepartureDaysOnly);
-  const fragment = document.createDocumentFragment();
+  const viewKey = `${year}:${month}:${daysInMonth}`;
+  if (calendarViewKey !== viewKey) { calendarDayNodes.clear(); calendarViewKey = viewKey; }
+  const nodes = [], spacers = timesheetCalendarGrid.querySelectorAll('.timesheet-calendar-spacer');
   const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
 
   for (let i = 0; i < firstDayOffset; i += 1) {
-    const spacer = document.createElement("div");
+    const spacer = spacers[i] || document.createElement("div");
     spacer.className = "timesheet-calendar-spacer";
     spacer.setAttribute("aria-hidden", "true");
-    fragment.appendChild(spacer);
+    nodes.push(spacer);
   }
 
   for (let index = 0; index < daysInMonth; index += 1) {
     const presentation = getDayPresentation(index);
-    const button = document.createElement("button");
+    const signature = alternativeDayKey(index, presentation), previous = calendarDayNodes.get(index);
+    if (previous?.signature === signature) { nodes.push(previous.button); continue; }
+    const button = previous?.button || document.createElement("button");
+    button.replaceChildren();
     button.type = "button";
     button.className = "timesheet-calendar-day";
     button.dataset.dayIndex = String(index);
@@ -2337,24 +2355,31 @@ function renderCalendarTimesheet() {
     }
 
     button.append(heading, value);
-    button.addEventListener("click", () => openDayEditor(index));
-    fragment.appendChild(button);
+    if (!previous) button.addEventListener("click", () => openDayEditor(index));
+    calendarDayNodes.set(index, { signature, button });
+    nodes.push(button);
   }
 
-  timesheetCalendarGrid.replaceChildren(fragment);
+  reconcileTimesheetNodes(timesheetCalendarGrid, nodes);
 }
 
 function renderAgendaTimesheet() {
   if (!timesheetAgendaList) return;
-  const fragment = document.createDocumentFragment();
+  const viewKey = `${year}:${month}:${daysInMonth}`;
+  if (agendaViewKey !== viewKey) { agendaDayNodes.clear(); agendaViewKey = viewKey; }
+  const nodes = [];
 
   for (let index = 0; index < daysInMonth; index += 1) {
     if (showWorkDepartureDaysOnly && !isWorkDepartureDay(dayHours, nightHours, leaveType, index)) continue;
     const presentation = getDayPresentation(index);
+    const signature = alternativeDayKey(index, presentation), previous = agendaDayNodes.get(index);
+    if (previous?.signature === signature) { nodes.push(previous.button); continue; }
     const date = new Date(year, month, index + 1);
-    const button = document.createElement("button");
+    const button = previous?.button || document.createElement("button");
+    button.replaceChildren();
     button.type = "button";
     button.className = "timesheet-agenda-day";
+    button.dataset.dayIndex = String(index);
     applyAlternativeDayClasses(button, index, presentation);
 
     const dateBlock = document.createElement("span");
@@ -2378,18 +2403,19 @@ function renderAgendaTimesheet() {
     status.textContent = presentation.comment ? "Комментарий" : presentation.mark;
 
     button.append(dateBlock, shift, status);
-    button.addEventListener("click", () => openDayEditor(index));
-    fragment.appendChild(button);
+    if (!previous) button.addEventListener("click", () => openDayEditor(index));
+    agendaDayNodes.set(index, { signature, button });
+    nodes.push(button);
   }
 
-  if (!fragment.childNodes.length) {
-    const empty = document.createElement("div");
+  if (!nodes.length) {
+    const empty = timesheetAgendaList.querySelector('.timesheet-filter-empty') || document.createElement("div");
     empty.className = "timesheet-filter-empty";
     empty.textContent = "В этом месяце пока нет указанных выходов на работу.";
-    fragment.appendChild(empty);
+    nodes.push(empty);
   }
 
-  timesheetAgendaList.replaceChildren(fragment);
+  reconcileTimesheetNodes(timesheetAgendaList, nodes);
 }
 
 function renderAlternativeTimesheetViews() {
@@ -2462,12 +2488,16 @@ function openDayEditor(index) {
   if (!personalTimesheetReadOnly) timesheetDayEditorDay?.focus();
 }
 
+let dayEditorForwardedInput = null;
 function forwardDayEditorInput(editorInput, sourceInputs) {
   if (!editorInput || !Number.isInteger(activeDayEditorIndex) || personalTimesheetReadOnly) return;
+  if (document.activeElement !== editorInput || editorInput.disabled) return;
   const source = sourceInputs[activeDayEditorIndex];
   if (!source || source.disabled) return;
   source.value = editorInput.value;
-  source.dispatchEvent(new Event("input", { bubbles: true }));
+  dayEditorForwardedInput = source;
+  try { source.dispatchEvent(new Event("input", { bubbles: true })); }
+  finally { dayEditorForwardedInput = null; }
   editorInput.value = source.value;
   syncDayEditor();
 }
@@ -3300,7 +3330,7 @@ function buildTableForMonth() {
     });
 
     dayInput.addEventListener("input", () => {
-      if (rejectUnexpectedTimesheetAutofill(dayInput)) return;
+      if (dayEditorForwardedInput !== dayInput && rejectUnexpectedTimesheetAutofill(dayInput)) return;
       const sanitized = sanitizeDayCellValue(dayInput.value);
       if (sanitized !== dayInput.value) dayInput.value = sanitized;
       const raw = dayInput.value;
@@ -3412,7 +3442,7 @@ function buildTableForMonth() {
     });
 
     nightInput.addEventListener("input", () => {
-      if (rejectUnexpectedTimesheetAutofill(nightInput)) return;
+      if (dayEditorForwardedInput !== nightInput && rejectUnexpectedTimesheetAutofill(nightInput)) return;
       if (leaveType[i]) return;
       const sanitized = sanitizeNumericValue(nightInput.value);
       if (sanitized !== nightInput.value) nightInput.value = sanitized;

@@ -4,7 +4,7 @@ import { saveOfflineTimesheet, loadOfflineTimesheet } from "../js/features/offli
 import { readableClientError, classifyClientError } from "../js/clientErrorInsights.js";
 
 const storage = new Map();
-globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+globalThis.localStorage = { get length(){return storage.size;}, key:index=>[...storage.keys()][index]??null, removeItem:key=>storage.delete(key), getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
 const authKey = "sb-lwxrorxqikwlrbaxoygv-auth-token";
 const login = id => storage.set(authKey, JSON.stringify({ user: { id } }));
 
@@ -34,7 +34,7 @@ test("a copy of another department is not offered for the requested department",
   assert.ok(loadOfflineTimesheet("admin", { departmentKey: "egais" }));
   assert.equal(loadOfflineTimesheet("admin", { departmentKey: "warehouse" }), null);
   storage.set("alvisa.readonly-timesheet.v1:alice:admin", "invalid");
-  assert.equal(loadOfflineTimesheet("admin"), null);
+  assert.ok(loadOfflineTimesheet("admin"));
 });
 
 test("real journal error groups have clear explanations without invented causes", () => {
@@ -49,4 +49,17 @@ test("real journal error groups have clear explanations without invented causes"
   assert.match(readableClientError("permission denied for table profiles"), /не разрешил/);
   assert.equal(readableClientError("Порядок не сохранён"), "Порядок не сохранён");
   assert.equal(readableClientError(null), "");
+});
+
+test('offline storage keeps multiple department/month copies, caps retention and clears only the specified account', async()=>{
+  const {clearOfflineTimesheets}=await import('../js/features/offlineTimesheets.js');
+  storage.clear();login('alice');
+  for(let month=0;month<12;month++)saveOfflineTimesheet({userId:'alice',page:'admin',departmentKey:'egais',title:'ЕГАИС',year:2026,month,rows:[]});
+  assert.ok(loadOfflineTimesheet('admin',{departmentKey:'egais',year:2026,month:0}));
+  assert.ok(loadOfflineTimesheet('admin',{departmentKey:'egais',year:2026,month:11}));
+  saveOfflineTimesheet({userId:'alice',page:'admin',departmentKey:'warehouse',title:'Склад',year:2026,month:11,rows:[]});
+  assert.equal([...storage.keys()].filter(key=>key.startsWith('alvisa.readonly-timesheet.v1:alice:')).length,12);
+  assert.ok(loadOfflineTimesheet('admin',{departmentKey:'warehouse',month:11}));
+  clearOfflineTimesheets('bob');assert.ok(loadOfflineTimesheet('admin'));
+  clearOfflineTimesheets('alice');assert.equal(loadOfflineTimesheet('admin'),null);
 });

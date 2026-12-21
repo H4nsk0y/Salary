@@ -8,10 +8,26 @@ import {
 } from "./db.js";
 import { confirmDialog } from "./modal.js";
 import { startPresenceHeartbeat } from "./presence.js";
+import { supabase } from './supabaseClient.js';
 
 const ALL_USERS_VALUE = "__all__";
 const params = new URLSearchParams(location.search);
 const requestedDepartmentKey = String(params.get("department") || "").trim();
+let draftUser = '', draftAudience = '';
+const draftKey = audience => `alvisa.announcement-draft:${draftUser}:${audience}`;
+function saveDraft() {
+  if (!draftUser || !draftAudience) return;
+  try { sessionStorage.setItem(draftKey(draftAudience), JSON.stringify({title:elements.title.value,body:elements.body.value})); } catch { /* Optional, session-only draft. */ }
+}
+function restoreDraft() {
+  if (!draftUser) return;
+  draftAudience = elements.audience.value;
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(draftKey(draftAudience))); } catch { /* No draft. */ }
+  elements.title.value = typeof draft?.title === 'string' ? draft.title.slice(0,80) : '';
+  elements.body.value = typeof draft?.body === 'string' ? draft.body.slice(0,1000) : '';
+  updatePreview();
+}
 
 const elements = {
   form: document.getElementById("announcementForm"),
@@ -123,6 +139,7 @@ async function submitAnnouncement(event) {
   const title = elements.title.value.trim();
   const body = elements.body.value.trim();
   const isGlobal = elements.audience.value === ALL_USERS_VALUE;
+  const submittedAudience = elements.audience.value;
   const department = selectedDepartment();
 
   if (title.length < 2) {
@@ -159,6 +176,10 @@ async function submitAnnouncement(event) {
     });
 
     const recipientCount = Number(result?.recipient_count) || 0;
+    try { sessionStorage.removeItem(draftKey(submittedAudience)); } catch { /* Storage may be disabled. */ }
+    if (elements.audience.value === submittedAudience && elements.title.value.trim() === title && elements.body.value.trim() === body) {
+      elements.title.value = ''; elements.body.value = ''; updatePreview();
+    }
 
     if (recipientCount > 0) {
       try {
@@ -184,7 +205,16 @@ async function submitAnnouncement(event) {
 
 async function initialize() {
   try {
-    await requireSession();
+    const session = await requireSession();
+    draftUser = session.user.id;
+    supabase.auth.onAuthStateChange((_event,current) => {
+      if (current?.user?.id === draftUser) return;
+      try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(`alvisa.announcement-draft:${draftUser}:`)) sessionStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
+      draftUser = ''; elements.title.value = ''; elements.body.value = '';
+      updatePreview();
+      setStatus('Аккаунт изменился. Обновите страницу перед отправкой.', 'error');
+      elements.form.inert = true;
+    });
   } catch {
     const next = `announcements.html${location.search}`;
     location.href = `login.html?next=${encodeURIComponent(next)}`;
@@ -193,9 +223,9 @@ async function initialize() {
 
   startPresenceHeartbeat("Объявления");
 
-  elements.title.addEventListener("input", updatePreview);
-  elements.body.addEventListener("input", updatePreview);
-  elements.audience.addEventListener("change", updatePreview);
+  elements.title.addEventListener("input", () => {updatePreview();saveDraft();});
+  elements.body.addEventListener("input", () => {updatePreview();saveDraft();});
+  elements.audience.addEventListener("change", () => {saveDraft();restoreDraft();});
   elements.form.addEventListener("submit", submitAnnouncement);
   updatePreview();
 
@@ -218,6 +248,7 @@ async function initialize() {
     }
 
     renderAudienceOptions(requestedDepartmentKey || managedDepartment?.key || "");
+    restoreDraft();
   } catch (error) {
     elements.form.querySelectorAll("input, textarea, select, button").forEach((control) => {
       control.disabled = true;

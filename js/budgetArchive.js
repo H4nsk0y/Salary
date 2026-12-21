@@ -39,7 +39,10 @@ async function save(state) {
     render();
     setStatus('Сохранено');
   } catch (error) {
-    if (error instanceof BudgetConflict) await load();
+    if (error instanceof BudgetConflict) {
+      await load();
+      throw new Error('Архив изменён на другом устройстве. Загружены свежие данные; введённые поля сохранены. Проверьте запись и сохраните ещё раз.');
+    }
     throw error;
   } finally { busy = false; }
 }
@@ -59,6 +62,7 @@ function edit(row) {
 }
 
 function render() {
+  const expanded = new Set([...$('archiveRows').querySelectorAll('details[open]')].map(node => node.id));
   const state = snapshot.state;
   const monthNow = todayISO().slice(0, 7);
   if (!$('month').value) $('month').value = focusDate?.slice(0, 7) ?? monthNow;
@@ -93,8 +97,8 @@ function render() {
   $('monthLabel').textContent = billsView ? 'Месяц оплаты' : 'Месяц';
   $('retentionNote').textContent = billsView ? 'Оплаченные платежи попадают сюда через 3 дня. Срок удаления указан у каждой записи.' : 'Записи расходов хранятся один календарный месяц. Их удаление не меняет остаток денег.';
   $('archiveRows').setAttribute('aria-labelledby', billsView ? 'billsTab' : all ? 'allTab' : 'archivedTab');
-  $('archiveRows').replaceChildren();
   if (billsView) {
+    $('archiveRows').replaceChildren();
     const rows = state.records.filter(row => isArchivedBill(row, todayISO()) && row.settled.startsWith($('month').value)).sort((a,b) => b.settled.localeCompare(a.settled));
     if (!rows.length) { const empty = document.createElement('small'); empty.textContent = 'За этот месяц в архиве нет платежей'; $('archiveRows').append(empty); }
     const list = document.createElement('ul'); list.className = 'compact-expenses';
@@ -111,9 +115,16 @@ function render() {
     return;
   }
   const groups = expenseDays(monthly.expenses.filter(row => all || row.archived));
-  if (!groups.length) { const empty = document.createElement('small'); empty.textContent = all ? 'За этот месяц нет сохранённых расходов' : 'В архиве пока нет расходов'; $('archiveRows').append(empty); }
-  for (const group of groups) {
-    const details = document.createElement('details'); details.className = 'expense-day-details'; details.id = 'expense-day-' + group.date; details.open = group.date === focusDate;
+  if (!groups.length) { const empty = document.createElement('small'); empty.textContent = all ? 'За этот месяц нет сохранённых расходов' : 'В архиве пока нет расходов'; $('archiveRows').replaceChildren(empty); }
+  const wanted = new Set();
+  groups.forEach((group,index) => {
+    const id = 'expense-day-' + group.date;
+    const signature=JSON.stringify(group.rows);
+    let details=document.getElementById(id);
+    if(details?.dataset.signature===signature){wanted.add(details);if($('archiveRows').children[index]!==details)$('archiveRows').insertBefore(details,$('archiveRows').children[index]??null);return;}
+    if (!details) details=document.createElement('details');
+    details.replaceChildren();details.dataset.signature=signature;
+    details.className = 'expense-day-details'; details.id = id; details.open = expanded.has(details.id) || group.date === focusDate;
     const summary = document.createElement('summary'); summary.textContent = dateLabel(group.date) + ' · ' + money(group.amount) + ' · ' + group.rows.length + ' записей';
     const archived = group.rows.every(row => row.archived);
     const toggle = button(archived ? 'Вернуть на главную' : 'В архив', () => save(archiveExpenseDay(snapshot.state, group.date, !archived)));
@@ -125,8 +136,10 @@ function render() {
       const category = document.createElement('small'); category.textContent = row.category ?? 'Без категории';
       info.append(title, category); item.append(info, button('Изменить', () => edit(row))); list.append(item);
     }
-    details.append(summary, toggle, list); $('archiveRows').append(details);
-  }
+    details.append(summary, toggle, list);wanted.add(details);
+    if($('archiveRows').children[index]!==details)$('archiveRows').insertBefore(details,$('archiveRows').children[index]??null);
+  });
+  if(groups.length)for(const child of [...$('archiveRows').children])if(!wanted.has(child))child.remove();
 }
 
 for (const id of ['expenseMonth', 'expenseYear']) $(id).onchange = () => {
@@ -170,7 +183,7 @@ async function refresh() {
 }
 $('refresh').onclick = action(refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void action(refresh)(); });
-setInterval(() => { if (granted && todayISO() !== renderedDay) void action(refresh)(); }, 60000);
+setInterval(() => { if (!document.hidden && granted && todayISO() !== renderedDay) void action(refresh)(); }, 60000);
 
 async function start() {
   const token = beginPageDataRequest({ label: 'Загружаем архив расходов…', critical: true, persistedSessionOnly: true });

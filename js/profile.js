@@ -278,6 +278,22 @@ function applyExpectedProfileFieldValues(values) {
   }
   if (okladInput) okladInput.value = values.oklad;
   if (taxRateInput) taxRateInput.value = values.taxRate;
+  syncUnsavedProfileFields();
+}
+
+function syncUnsavedProfileFields() {
+  if (!currentProfile) return false;
+  const expected = getExpectedProfileFieldValues(currentProfile);
+  const fields = { displayName:displayNameInput,position:positionSelect,gender:genderSelect,branch:branchSelect,
+    weeklyHours:weeklyHoursSelect,employmentDate:employmentDateInput,oklad:okladInput,taxRate:taxRateInput };
+  let dirty = false;
+  for (const [key, field] of Object.entries(fields)) {
+    if (!field) continue;
+    const changed = !field.disabled && String(field.value) !== String(expected[key]);
+    field.classList.toggle('is-unsaved', changed);
+    if (changed) dirty = true;
+  }
+  return dirty;
 }
 
 function renderPositionCatalog(position) {
@@ -2407,6 +2423,9 @@ async function saveProfile() {
   setStatus("Сохраняю…", "busy");
   setError(null);
 
+  const needsHistoryRefresh = positionChanged || gender !== (currentProfile?.gender ?? '') || branch !== (currentProfile?.branch ?? '') ||
+    weeklyHours !== normalizeWeeklyHours(currentProfile?.weekly_hours) || employmentDate !== (currentProfile?.employment_date ?? null) ||
+    oklad !== Number(currentProfile?.oklad) || taxPercent / 100 !== normalizeTaxRate(currentProfile?.tax_rate);
   try {
     await updateMyProfile({
       displayName: displayName || null,
@@ -2422,7 +2441,7 @@ async function saveProfile() {
     BASE_DAY_HOURS = getBaseDayHoursByProfile({ gender, branch, weekly_hours: weeklyHours });
 
     await refreshProfile();
-    await refreshTimesheets();
+    if (needsHistoryRefresh) await refreshTimesheets();
 
     if (mustCompleteProfile) {
       if (isProfileCompleteForTimesheet(currentProfile)) {
@@ -2471,6 +2490,7 @@ saveProfileBtn?.addEventListener("click", async (e) => {
 });
 
 refreshBtn?.addEventListener("click", async () => {
+  if (syncUnsavedProfileFields() && !await confirmDialog({title:'Обновить профиль?',message:'Несохранённые изменения полей будут заменены данными с сервера.',confirmText:'Обновить',cancelText:'Оставить изменения'})) return;
   try {
     await refreshProfile();
     await Promise.all([refreshTimesheets(), refreshVacationBalance()]);
@@ -2479,6 +2499,11 @@ refreshBtn?.addEventListener("click", async () => {
     setError(e?.message || "Не удалось обновить данные.");
   }
 });
+
+for (const field of [displayNameInput, positionSelect, genderSelect, branchSelect, weeklyHoursSelect, employmentDateInput, okladInput, taxRateInput]) {
+  field?.addEventListener('input', syncUnsavedProfileFields);
+  field?.addEventListener('change', syncUnsavedProfileFields);
+}
 
 yearSelect?.addEventListener("change", async () => {
   await refreshTimesheets();

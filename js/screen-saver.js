@@ -416,6 +416,7 @@ function ensureShiftBoard() {
   if (!shiftBoardLoaded) void loadShiftBoard().catch(() => renderGuestBoard());
   clearInterval(shiftBoardTimer);
   shiftBoardTimer = setInterval(() => {
+    if (document.hidden) return;
     updateClock();
     void loadShiftBoard().catch(() => undefined);
   }, 60000);
@@ -662,17 +663,24 @@ async function ensureEnterpriseMapScene() {
 
 function ensureEnterpriseMap() {
   updateClock();
-  void ensureEnterpriseMapScene();
+  void ensureEnterpriseMapScene().catch(() => {
+    if (enterpriseMap.querySelector('[data-map-fallback]')) return;
+    const notice=document.createElement('p');notice.dataset.mapFallback='true';
+    notice.style.cssText='position:absolute;inset:35% 20px auto;text-align:center;z-index:5;color:#dfc487';
+    const link=document.createElement('a');link.href='schedule.html';link.textContent='Открыть список смен';
+    notice.append('3D недоступно в этом браузере. ',link);enterpriseMap.append(notice);
+  });
   if (!enterpriseMapLoaded) void loadEnterpriseMap();
   clearInterval(enterpriseMapTimer);
   enterpriseMapTimer = setInterval(() => {
+    if (document.hidden) return;
     updateClock();
     void loadEnterpriseMap();
   }, 60000);
 }
 
 function frame(timestamp) {
-  if (mode === 'motivation') { animationFrame = null; return; }
+  if (!['ribbons', 'building', 'orbit'].includes(mode) || document.hidden) { animationFrame = null; lastFrame = 0; return; }
   const delta = Math.min((timestamp - (lastFrame || timestamp)) / 1000, .05);
   lastFrame = timestamp;
   time += delta * (reduceMotion ? .25 : 1);
@@ -712,7 +720,7 @@ modeButtons.forEach((button) => button.addEventListener("click", () => {
   }
   enterpriseMap3d?.setActive(mode === "map");
   motivationScreen.setActive(mode === 'motivation');
-  if (mode !== 'motivation' && animationFrame === null) animationFrame = requestAnimationFrame(frame);
+  if (animationFrame === null) { lastFrame = 0; animationFrame = requestAnimationFrame(frame); }
 }));
 
 enterpriseMapBack?.addEventListener("click", () => { void leaveEnterpriseBuilding(); });
@@ -785,7 +793,10 @@ window.addEventListener("keydown", (event) => {
     handleProductionLevelBack();
   }
 });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void holdScreen(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { cancelAnimationFrame(animationFrame); animationFrame = null; lastFrame = 0; }
+  else { void holdScreen(); if (animationFrame === null) animationFrame = requestAnimationFrame(frame); }
+});
 window.addEventListener("resize", resize);
 resize();
 syncMusicButton();

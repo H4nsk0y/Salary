@@ -1,7 +1,7 @@
 // =========================
 // FILE: /admin.js
 // =========================
-import { requireSession, signOut } from "./auth.js";
+import { getSession, requireSession, signOut } from "./auth.js";
 import {
   clearDepartmentTimesheetMonthCache,
   getMyManagedDepartment,
@@ -47,7 +47,6 @@ import {
 } from "./shiftComments.js";
 import {
   getMatrixSelectionBounds,
-  isMatrixCellInBounds,
   sumMatrixSelectionHours,
 } from "./features/matrixSelection.js";
 import { isTimesheetAutosaveDisabled, isManualSaveWarningEnabled } from "./features/autosavePreference.js?v=20261203-1";
@@ -537,13 +536,13 @@ function setMobileDay(dayIdx0, options = {}) {
 }
 
 function setMobileEmployee(activeState) {
+  const previous = mobileActiveState;
   mobileActiveState = activeState ?? null;
   if (!mEmployeeName) return;
   mEmployeeName.textContent = activeState?.name || "—";
 
-  for (const state of teamStates) {
-    state.labelCell?.classList.toggle("is-mobile-active", state === activeState);
-  }
+  if (previous !== mobileActiveState) previous?.labelCell?.classList.remove("is-mobile-active");
+  mobileActiveState?.labelCell?.classList.add("is-mobile-active");
   updateMobileToolbar();
 }
 
@@ -1560,9 +1559,12 @@ function getMatrixSelectionCell(target) {
   };
 }
 
+let matrixSelectedInputs = new Map();
+const selectedHoursFormatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+
 function clearMatrixSelection() {
-  document.querySelectorAll("#matrixBody td.matrix-cell-selected, #matrixBodyOdyssey td.matrix-cell-selected")
-    .forEach((cell) => cell.classList.remove("matrix-cell-selected"));
+  for (const candidate of matrixSelectedInputs.values()) candidate.cell?.classList.remove("matrix-cell-selected");
+  matrixSelectedInputs.clear();
   matrixSelectionWasDragged = false;
   updateMatrixSelectionSummary();
 }
@@ -1571,11 +1573,25 @@ function renderMatrixSelection(anchor, current) {
   const bounds = getMatrixSelectionBounds(anchor, current);
   if (!bounds) return;
 
-  for (const input of document.querySelectorAll("#matrixBody input.input-hour, #matrixBodyOdyssey input.input-hour")) {
-    const candidate = getMatrixSelectionCell(input);
-    const selected = candidate && !candidate.input.disabled && isMatrixCellInBounds(candidate, bounds);
-    candidate?.cell?.classList.toggle("matrix-cell-selected", selected);
+  const next = new Map();
+  for (let row = bounds.minRow; row <= bounds.maxRow; row++) {
+    const ctx = getMatrixRowContext(row);
+    if (!ctx) continue;
+    const inputs = ctx.rowType === "day" ? ctx.state.dayInputs : ctx.state.nightInputs;
+    for (let column = bounds.minColumn; column <= bounds.maxColumn; column++) {
+      const input = inputs[column];
+      if (!input || input.disabled) continue;
+      const candidate = matrixSelectedInputs.get(input) || getMatrixSelectionCell(input);
+      if (candidate) next.set(input, candidate);
+    }
   }
+  for (const [input, candidate] of matrixSelectedInputs) {
+    if (!next.has(input)) candidate.cell?.classList.remove("matrix-cell-selected");
+  }
+  for (const [input, candidate] of next) {
+    if (!matrixSelectedInputs.has(input)) candidate.cell?.classList.add("matrix-cell-selected");
+  }
+  matrixSelectedInputs = next;
   updateMatrixSelectionSummary();
 }
 
@@ -1585,7 +1601,7 @@ function updateMatrixSelectionSummary() {
   const cells = selectedMatrixCells();
   badge.hidden = cells.length === 0;
   badge.textContent = cells.length
-    ? `Выделено: ${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(sumMatrixSelectionHours(cells))} ч`
+    ? `Выделено: ${selectedHoursFormatter.format(sumMatrixSelectionHours(cells))} ч`
     : "";
 }
 
@@ -1636,9 +1652,7 @@ function endMatrixSelection(event) {
 }
 
 function selectedMatrixCells() {
-  return [...document.querySelectorAll("#matrixBody td.matrix-cell-selected input.input-hour, #matrixBodyOdyssey td.matrix-cell-selected input.input-hour")]
-    .map((input) => getMatrixSelectionCell(input))
-    .filter((cell) => cell && !cell.input.disabled);
+  return [...matrixSelectedInputs.values()].filter((cell) => cell.input.isConnected && !cell.input.disabled);
 }
 
 function clearSelectedMatrixCells() {
@@ -1755,10 +1769,19 @@ function handleMatrixFocusIn(e) {
   if (isMobileNow()) {
     mobileSelectedIdx = ctx.index;
     setMobileEmployee(ctx.state);
-    updateMobileToolbar();
-    focusDayColumn(ctx.index);
-    scrollTableToColumn(ctx.index);
+    requestMobileFocusSync();
   }
+}
+
+let mobileFocusRaf = 0;
+function requestMobileFocusSync() {
+  if (mobileFocusRaf) return;
+  mobileFocusRaf = requestAnimationFrame(() => {
+    mobileFocusRaf = 0;
+    if (!isMobileNow()) return;
+    scrollTableToColumn(mobileSelectedIdx);
+    focusDayColumn(mobileSelectedIdx);
+  });
 }
 
 function handleMatrixFocusOut(e) {
@@ -2179,19 +2202,29 @@ function handleMemberDrop(event) {
   void persistMemberOrder({ hadDirtyChanges });
 }
 
+const matrixInputTemplates = {};
+function createMatrixHourInput(rowType, memberIndex, index) {
+  if (!matrixInputTemplates[rowType]) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = rowType === "day" ? "text" : "decimal";
+    input.className = "input-hour";
+    if (rowType === "day") input.autocapitalize = "characters";
+    input.spellcheck = false;
+    hardenTimesheetInput(input);
+    matrixInputTemplates[rowType] = input;
+  }
+  const input = matrixInputTemplates[rowType].cloneNode();
+  setupMatrixInput(input, memberIndex, rowType, index);
+  return input;
+}
+
 function createDayInput(state, i, memberIndex) {
   const td = document.createElement("td");
   td.classList.add("shift-comment-cell");
   td.dataset.dayIndex = String(i);
 
-  const input = document.createElement("input");
-  input.type = "text";
-  input.inputMode = "text";
-  input.className = "input-hour";
-  input.autocapitalize = "characters";
-  input.spellcheck = false;
-  hardenTimesheetInput(input);
-  setupMatrixInput(input, memberIndex, "day", i);
+  const input = createMatrixHourInput("day", memberIndex, i);
 
   td.appendChild(input);
   state.dayInputs.push(input);
@@ -2205,13 +2238,7 @@ function createNightInput(state, i, memberIndex) {
   td.className = "night-cell shift-comment-cell";
   td.dataset.dayIndex = String(i);
 
-  const input = document.createElement("input");
-  input.type = "text";
-  input.inputMode = "decimal";
-  input.className = "input-hour";
-  input.spellcheck = false;
-  hardenTimesheetInput(input);
-  setupMatrixInput(input, memberIndex, "night", i);
+  const input = createMatrixHourInput("night", memberIndex, i);
 
   td.appendChild(input);
   state.nightInputs.push(input);
@@ -2221,6 +2248,25 @@ function createNightInput(state, i, memberIndex) {
 }
 
 function buildTable() {
+  for (const step of buildTableSteps()) { /* Synchronous rebuild for existing in-page operations. */ }
+}
+async function buildTableCooperatively({ isCurrent = () => true, beforeCommit = async () => {} } = {}) {
+  const steps = buildTableSteps();
+  try {
+    while (true) {
+      if (!isCurrent()) throw new DOMException("Rendering superseded", "AbortError");
+      const step = steps.next();if (step.done) return;
+      if (step.value.phase === "commit") await beforeCommit();
+      else if (teamStates.length >= 32) {
+        setSaveStatus(`Готовлю табель: ${step.value.done} из ${teamStates.length}`, "busy");
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+  } finally { steps.return(); }
+}
+function* buildTableSteps() {
+  cancelAnimationFrame(mobileFocusRaf);
+  mobileFocusRaf = 0;
   clearMatrixSelection();
   endMatrixSelection();
   headerRow.innerHTML = "";
@@ -2270,6 +2316,7 @@ function buildTable() {
     state.dayInputs = [];
     state.nightInputs = [];
     state.summaryEl = null;
+    state.summaryValues = null;
 
     const dayTr = document.createElement("tr");
     const nightTr = document.createElement("tr");
@@ -2307,21 +2354,26 @@ function buildTable() {
     }
 
     fragments[scope].append(dayTr, nightTr);
+    if ((idx + 1) % 8 === 0) yield { phase: "rows", done: idx + 1 };
   }
 
+  yield* applyStateToDomSteps();
+  yield { phase: "commit" };
   matrixBody.appendChild(fragments.chateau);
   matrixBodyOdyssey?.appendChild(fragments.odyssey);
   const hasOdyssey = scopeCounts.odyssey > 0;
   odysseyEmptyState?.classList.toggle("hidden", hasOdyssey);
   tableScrollableOdyssey?.classList.toggle("hidden", !hasOdyssey);
-  applyStateToDom();
   if (isMobileNow()) {
     setMobileEmployee(teamStates[0]);
   }
 }
 
 function applyStateToDom() {
-  for (const state of teamStates) {
+  for (const step of applyStateToDomSteps()) { /* Keep bulk editing synchronous. */ }
+}
+function* applyStateToDomSteps() {
+  for (const [index, state] of teamStates.entries()) {
     for (let i = 0; i < daysInMonth; i++) {
       const leave = normalizeLeaveTypeLegacy(state.leaveType[i]);
 
@@ -2342,6 +2394,8 @@ function applyStateToDom() {
     }
 
     applyDismissalLockToState(state, { clearFuture: true });
+    updatePersonSummary(state);
+    if ((index + 1) % 8 === 0) yield { phase: "values", done: index + 1 };
   }
 
   for (let i = 0; i < daysInMonth; i++) {
@@ -2349,7 +2403,7 @@ function applyStateToDom() {
   }
 
   renderSharedSummary();
-  recalcAllPeople();
+  updateMatrixSelectionSummary();
 }
 
 function updateDayMarkClasses(index) {
@@ -2566,26 +2620,38 @@ function updatePersonSummary(state) {
 
   if (!state.summaryEl) return;
 
-  state.summaryEl.innerHTML = `
+  if (!state.summaryValues) {
+    state.summaryEl.innerHTML = `
     <div class="summary-box">
       <div class="summary-main">
         <span>Норма месяца</span>
-        <strong>${fmtHours(personalHalfNorm)} / ${fmtHours(personalNorm)}</strong>
+        <strong></strong>
       </div>
       <div class="summary-line">
         <span>Отработал</span>
-        <strong>${fmtHours(workedFH)} / ${fmtHours(workedTotal)}</strong>
+        <strong></strong>
       </div>
       <div class="summary-line">
         <span>День / ночь (1–15)</span>
-        <strong>${fmtHours(dayFH)} / ${fmtHours(nightFH)}</strong>
+        <strong></strong>
       </div>
       <div class="summary-line muted">
         <span>День / ночь (месяц)</span>
-        <strong>${fmtHours(totalDay)} / ${fmtHours(totalNight)}</strong>
+        <strong></strong>
       </div>
     </div>
   `;
+    state.summaryValues = [...state.summaryEl.querySelectorAll("strong")];
+  }
+  const values = [
+    `${fmtHours(personalHalfNorm)} / ${fmtHours(personalNorm)}`,
+    `${fmtHours(workedFH)} / ${fmtHours(workedTotal)}`,
+    `${fmtHours(dayFH)} / ${fmtHours(nightFH)}`,
+    `${fmtHours(totalDay)} / ${fmtHours(totalNight)}`,
+  ];
+  state.summaryValues.forEach((element, index) => {
+    if (element.textContent !== values[index]) element.textContent = values[index];
+  });
 }
 
 function getReferenceBaseHours() {
@@ -3200,7 +3266,16 @@ function queueAdjacentMonthPrefetch(targetYear, targetMonth, calendarBranch) {
   );
 }
 
+let monthLoadId = 0, monthLoadView = null, monthLoadInert = false;
 async function loadCurrentMonth(targetYear = year, targetMonth = month) {
+  const requestId = ++monthLoadId, shell = document.querySelector(".admin-shell");
+  if (!monthLoadView) {
+    monthLoadView = { year, month, daysInMonth, teamStates, sharedHoliday, sharedTransferredOff, sharedShortDay, productionCalendarVersion, loaded: monthDataLoaded };
+    monthLoadInert = Boolean(shell?.inert);
+  }
+  const checkCurrent = () => { if (requestId !== monthLoadId) throw new DOMException("Loading superseded", "AbortError"); };
+  clearTimeout(saveTimer);monthDataLoaded = false;
+  if (shell) { shell.inert = true;shell.classList.add("is-building");shell.setAttribute("aria-busy", "true"); }
   const finishDataTiming = beginPageTiming("data");
   let finishRenderTiming = () => {};
   setSaveStatus("Загружаю…", "busy");
@@ -3209,6 +3284,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     if (!managedDepartment?.key) {
       managedDepartment = await resolveManagedDepartment();
     }
+    checkCurrent();
     if (!managedDepartment?.key) {
       throw new Error("Не найден доступный отдел.");
     }
@@ -3217,6 +3293,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
 
     if (departmentViewOnly) {
       const viewRows = await listEgaisDepartmentTimesheetView(targetYear, targetMonth);
+      checkCurrent();
       const members = viewRows.map((row) => ({
         ...row,
         position: row.position_name ?? "",
@@ -3240,6 +3317,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
         managedLoadTimesheets(userIds, targetYear, targetMonth),
         managedListTimesheetsBefore(userIds, targetYear, targetMonth),
       ]);
+      checkCurrent();
 
       year = targetYear;
       month = targetMonth;
@@ -3267,6 +3345,7 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     const productionCalendar = await getProductionCalendarMonth(targetYear, targetMonth, {
       branch: calendarBranch,
     });
+    checkCurrent();
     productionCalendarVersion = productionCalendar?.version ?? null;
     const savedPayloads = Array.from(payloadsByUserId.values()).filter(Boolean);
     const hasSavedDepartmentMarks = savedPayloads.some(hasDepartmentSharedMarks);
@@ -3278,10 +3357,16 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
       sharedTransferredOff = productionCalendar.isTransferredOff.map(Boolean);
       sharedShortDay = productionCalendar.isShortDay.map(Boolean);
     }
-    monthDataLoaded = true;
     finishDataTiming();
     finishRenderTiming = beginPageTiming("render");
-    buildTable();
+    await buildTableCooperatively({
+      isCurrent: () => requestId === monthLoadId,
+      beforeCommit: async () => {
+        const session = await getSession();checkCurrent();
+        if (String(session?.user?.id || "") !== String(currentUserId || "")) throw new Error("SESSION_CHANGED");
+      },
+    });
+    checkCurrent();monthDataLoaded = true;
     if (departmentViewOnly) {
       document.querySelectorAll("#matrixBody input.input-hour, #matrixBodyOdyssey input.input-hour").forEach((input) => {
         input.readOnly = true;
@@ -3311,6 +3396,17 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     queueAdjacentMonthPrefetch(targetYear, targetMonth, calendarBranch);
     return true;
   } catch (e) {
+    if (requestId !== monthLoadId) return false;
+    const previous = monthLoadView;
+    if (String(e?.message) === "SESSION_CHANGED") {
+      clearMatrixSelection();teamStates = [];matrixBody.replaceChildren();matrixBodyOdyssey?.replaceChildren();setMobileEmployee(null);
+      teamCountEl.textContent = "0";
+    } else if (previous) {
+      ({ year, month, daysInMonth, teamStates, sharedHoliday, sharedTransferredOff, sharedShortDay, productionCalendarVersion } = previous);
+      monthDataLoaded = previous.loaded;
+      if (previous.loaded) buildTable();
+      if (dirty && !isTimesheetAutosaveDisabled()) saveTimer = setTimeout(() => void doSaveAll({ notify: false }), 900);
+    }
     finishDataTiming("failed");
     finishRenderTiming("failed");
     setSaveStatus("Ошибка загрузки", "err");
@@ -3318,9 +3414,14 @@ async function loadCurrentMonth(targetYear = year, targetMonth = month) {
     setError(
       departmentViewOnly && /list_egais_department_timesheet_view|schema cache|PGRST202/i.test(message)
         ? "В базе нужно запустить supabase-sql/030_egais_department_timesheet_view.sql."
-        : message || "Не удалось загрузить общий табель."
+        : message === "SESSION_CHANGED" ? "Аккаунт изменился. Обновите страницу для загрузки своего табеля." : message || "Не удалось загрузить общий табель."
     );
     return false;
+  } finally {
+    if (requestId === monthLoadId) {
+      monthLoadView = null;
+      if (shell) { shell.inert = monthLoadInert;shell.classList.remove("is-building");shell.removeAttribute("aria-busy"); }
+    }
   }
 }
 

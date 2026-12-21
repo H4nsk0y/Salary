@@ -7,7 +7,7 @@ import {
   requestPasswordReset,
   updateMyPassword,
 } from "./auth.js";
-import { acceptDepartmentInvite, getMyProfile } from "./db.js";
+import { acceptDepartmentInvite, previewDepartmentInvite, getMyProfile } from "./db.js";
 import {
   buildProfileCompletionUrl,
   getMissingRequiredProfileFields,
@@ -48,6 +48,29 @@ const infoBox = document.getElementById("infoBox");
 
 let mode = "signin";
 let isSubmitting = false;
+let invitePreview = null, invitePreviewPending = false, invitePreviewRevision = 0;
+const inviteNotice = document.getElementById("inviteNotice"), inviteNoticeText = document.getElementById("inviteNoticeText");
+const invalidInvite = () => invitePreview && !["active", "unavailable"].includes(invitePreview.status);
+function renderInviteNotice() {
+  const token = getInviteToken();
+  inviteNotice.classList.toggle("hidden", !token || !["signin", "signup"].includes(mode));
+  const messages = { expired: "Срок приглашения истёк. Попросите новую ссылку у руководителя.", revoked: "Приглашение отозвано. Попросите новую ссылку.", used_up: "Лимит этого приглашения исчерпан. Попросите новую ссылку.", not_found: "Приглашение не найдено. Проверьте ссылку или попросите новую." };
+  inviteNoticeText.textContent = invitePreviewPending ? "Проверяю приглашение…" : invitePreview?.status === "active"
+    ? `Отдел регистрации: ${invitePreview.department_name}.` : messages[invitePreview?.status] || "Не удалось заранее проверить отдел. Приглашение будет проверено сервером после входа.";
+  document.getElementById("dismissInvite").classList.toggle("hidden", !invalidInvite());
+}
+async function loadInvitePreview() {
+  const token = getInviteToken(); if (!token) return;
+  const revision = ++invitePreviewRevision; invitePreviewPending = true; renderInviteNotice(); setBusy(false);
+  try { const result = await previewDepartmentInvite(token); if (revision === invitePreviewRevision) invitePreview = result || { status: "not_found" }; }
+  catch { if (revision === invitePreviewRevision) invitePreview = { status: "unavailable" }; }
+  finally { if (revision === invitePreviewRevision) { invitePreviewPending = false; renderInviteNotice(); setBusy(isSubmitting); } }
+}
+document.getElementById("dismissInvite").addEventListener("click", () => {
+  if (isSubmitting) return;
+  ++invitePreviewRevision;clearInviteToken();invitePreview = null;invitePreviewPending = false;
+  const url = new URL(location.href);url.searchParams.delete("invite");history.replaceState(null,"",url);renderInviteNotice();setBusy(false);
+});
 
 function setError(message) {
   const text = String(message ?? "").trim();
@@ -162,7 +185,7 @@ function setBusy(nextBusy) {
   isSubmitting = Boolean(nextBusy);
 
   const disabled = isSubmitting;
-  submitBtn.disabled = disabled;
+  submitBtn.disabled = disabled || (mode === "signup" && (invitePreviewPending || invalidInvite()));
   emailInput.disabled = disabled || mode === "reset";
   passwordInput.disabled = disabled || mode === "forgot";
   confirmPasswordInput.disabled = disabled || !(mode === "signup" || mode === "reset");
@@ -311,6 +334,7 @@ function setMode(nextMode) {
   }
 
   setBusy(false);
+  renderInviteNotice();
 }
 
 function mapAuthError(error) {
@@ -382,6 +406,7 @@ async function handleSignIn() {
 }
 
 async function handleSignUp() {
+  if (invitePreviewPending || invalidInvite()) throw new Error("Приглашение недействительно или ещё проверяется. Попросите новую ссылку либо продолжите без приглашения.");
   const email = normalizeEmail(emailInput.value);
   const password = String(passwordInput.value ?? "");
   const confirmPassword = String(confirmPasswordInput.value ?? "");
@@ -566,7 +591,7 @@ function bindEvents() {
     } else if (url.searchParams.get("mode") === "signup" || getInviteToken()) {
       setMode("signup");
       if (getInviteToken()) {
-        setInfo("Вы открыли регистрацию по приглашению. После регистрации или входа аккаунт будет добавлен в нужный отдел.");
+        await loadInvitePreview();
       }
     } else {
       setMode("signin");

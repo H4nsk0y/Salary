@@ -11,6 +11,7 @@ function setup({ approved = true, fail = false } = {}) {
   const context = vm.createContext({
     document: { getElementById(id) {
       if (!elements.has(id)) elements.set(id, {
+        dataset: {}, closest(){return null;},
         classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {},
       });
       return elements.get(id);

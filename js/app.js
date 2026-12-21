@@ -398,6 +398,19 @@ logoutBtn?.addEventListener("click", async () => {
 });
 
 form.addEventListener("input", render);
+const decimalFormatter = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:20});
+for (const input of [els.oklad, els.normHours, els.workedHours, els.nightHours, els.firstHalfHours, els.firstHalfNightHours]) {
+  if (!input || input.type === 'number') continue;
+  input.addEventListener('blur', () => {
+    if (!input.value.trim()) return;
+    const value = parseNumber(input.value);
+    if (Number.isFinite(value)) {
+      const formatted = decimalFormatter.format(value);
+      if (Object.is(parseNumber(formatted), value)) input.value = formatted;
+    }
+  });
+  input.addEventListener('focus', () => { input.value = input.value.replace(/\s+/g, ''); });
+}
 els.taxPercent?.addEventListener("input", () => { taxRateTouched = true; });
 resetBtn.addEventListener("click", reset);
 

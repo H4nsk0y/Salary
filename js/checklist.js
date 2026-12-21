@@ -58,6 +58,8 @@ let activeChecklist = null;
 let saveTimer = null;
 let saveChain = Promise.resolve();
 let localVersion = 0, savedVersion = 0;
+const activeRows = new Map();
+let activeRowsChecklistId = null;
 const handover = createChecklistHandover({ beforeAccept: prepareHandoverAcceptance, applyState: applyChecklistState, refreshChecklist });
 
 function applyChecklistState(state) {
@@ -144,6 +146,9 @@ function renderLatest(completed) {
 }
 
 function renderSetup() {
+  activeRows.clear();
+  activeRowsChecklistId = null;
+  activeList?.replaceChildren();
   activeView?.classList.add("hidden");
   setupView?.classList.remove("hidden");
   renderSetupTemplates();
@@ -228,15 +233,32 @@ function renderActive() {
 
 function renderActiveItems() {
   if (!activeList || !activeChecklist) return;
-  activeList.innerHTML = "";
+  if (activeRowsChecklistId !== activeChecklist.id) {
+    activeRows.clear(); activeList.replaceChildren(); activeRowsChecklistId = activeChecklist.id;
+  }
+  const wanted = new Set(activeChecklist.items.map(item => item.id));
+  for (const [id, row] of activeRows) if (!wanted.has(id)) { row.remove(); activeRows.delete(id); }
 
-  activeChecklist.items.forEach((item) => {
+  activeChecklist.items.forEach((item, index) => {
+    let existing = activeRows.get(item.id);
+    if (existing) {
+      existing.checklistItem = item;
+      existing.classList.toggle('done', item.done);
+      const toggle = existing.querySelector('.check-toggle');
+      toggle.setAttribute('aria-pressed', String(item.done));
+      toggle.setAttribute('aria-label', item.done ? `Снять отметку: ${item.text}` : `Выполнено: ${item.text}`);
+      existing.querySelector('.check-text').textContent = item.text;
+      if (activeList.children[index] !== existing) activeList.insertBefore(existing, activeList.children[index] ?? null);
+      return;
+    }
     const row = element("div", `check-row${item.done ? " done" : ""}`);
+    row.checklistItem = item;
     const toggle = element("button", "check-toggle", "✓");
     toggle.type = "button";
+    toggle.setAttribute('aria-pressed', String(item.done));
     toggle.setAttribute("aria-label", item.done ? `Снять отметку: ${item.text}` : `Выполнено: ${item.text}`);
     toggle.addEventListener("click", () => {
-      item.done = !item.done;
+      row.checklistItem.done = !row.checklistItem.done;
       renderActive();
       scheduleSave();
     });
@@ -258,7 +280,8 @@ function renderActiveItems() {
     });
     row.append(toggle, text);
     if (!item.id.startsWith('handover-')) row.append(remove);
-    activeList.append(row);
+    activeRows.set(item.id, row);
+    activeList.insertBefore(row, activeList.children[index] ?? null);
   });
 }
 

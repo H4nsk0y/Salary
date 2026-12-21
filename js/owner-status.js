@@ -3,6 +3,7 @@ import {
   getMyProfile,
   listAllDepartments,
   ownerGetDatabaseHealth,
+  ownerGetDatabaseTables,
   ownerListClientErrors,
 } from "./db.js";
 import { startPresenceHeartbeat } from "./presence.js";
@@ -102,6 +103,18 @@ async function checkServiceWorker() {
   }
 }
 
+async function checkLargestTables() {
+  try {
+    const tables=await ownerGetDatabaseTables();
+    const measured=tables[0]?.measured_at;
+    const title=measured?new Date(measured).toLocaleString('ru-RU'):'';
+    const detail=tables.map(row=>`${row.table_name}: ${formatMegabytes(row.total_bytes)} МБ (${row.database_percent}% базы; индексы ${formatMegabytes(row.index_bytes)} МБ)`).join(' · ');
+    return makeCheck('Крупнейшие таблицы public','ok',`${detail || 'Таблиц нет.'}${title?' · Замер '+title:''}. Размер включает индексы и служебное хранение таблиц, но не весь объём проекта.`);
+  } catch(error) {
+    return makeCheck('Крупнейшие таблицы public','warn',/PGRST202|42883|owner_get_database_tables/.test(String(error?.message||error?.code))?'Детализация ещё не подключена. Требуется SQL 099.':'Детализация недоступна. Проверьте соединение и права аккаунта.');
+  }
+}
+
 async function checkPush() {
   try {
     const state = await getPushNotificationState();
@@ -198,6 +211,7 @@ async function runChecks() {
     const results = await Promise.all([
       checkDatabase(),
       checkDatabaseUsage(),
+      checkLargestTables(),
       checkServiceWorker(),
       checkPush(),
       checkErrors(),

@@ -22,6 +22,10 @@ const ideasCount = document.getElementById("ideasCount");
 const STATUS_LABELS = { new: "Новая", reviewed: "Рассмотрено", archived: "Архив" };
 const replyDrafts = new Map();
 let loadRevision = 0;
+let visibleIdeas = 30, loadedIdeas = [];
+const moreIdeas = element('button','ideas-button','Показать ещё');moreIdeas.type='button';moreIdeas.hidden=true;
+ideasList.after(moreIdeas);
+moreIdeas.addEventListener('click',()=>{visibleIdeas+=30;renderIdeas(loadedIdeas);});
 
 function setStatus(text) { if (statusPill) statusPill.textContent = text; }
 function setError(text = "") {
@@ -166,11 +170,13 @@ function renderIdeas(rows) {
   ideasList.replaceChildren();
   ideasCount.textContent = `${rows.length}`;
   if (!rows.length) {
+    moreIdeas.hidden = true;
     ideasList.append(element("div", "ideas-empty", "Здесь пока нет идей с выбранным статусом."));
     return;
   }
 
-  rows.forEach((row) => {
+  moreIdeas.hidden = rows.length <= visibleIdeas;
+  rows.slice(0,visibleIdeas).forEach((row) => {
     const card = element("article", "idea-card");
     const head = element("div", "idea-card-head");
     const author = element("div");
@@ -203,6 +209,7 @@ async function loadIdeas() {
   try {
     const rows = await ownerListProjectIdeas(statusFilter.value || null);
     if (revision !== loadRevision) return;
+    loadedIdeas = rows;
     renderIdeas(rows);
     setStatus("Готово");
   } catch (error) {
@@ -223,6 +230,6 @@ async function init() {
   await loadIdeas();
 }
 
-statusFilter?.addEventListener("change", () => void loadIdeas());
+statusFilter?.addEventListener("change", () => {visibleIdeas=30;void loadIdeas();});
 refreshBtn?.addEventListener("click", () => void loadIdeas());
 void init();

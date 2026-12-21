@@ -37,6 +37,8 @@ test('handover RPCs enforce isolation, acceptance, expiry, automatic completion 
     await db.exec(await read('supabase-sql/034_shift_handover_notifications.sql'));
     const migration = await read('supabase-sql/089_shift_handover_tasks.sql');
     await db.exec(migration); await db.exec(migration);
+    const outgoingMigration = await read('supabase-sql/098_outgoing_handover_status.sql');
+    await db.exec(outgoingMigration); await db.exec(outgoingMigration);
     for (let n = 1; n <= 8; n++) {
       await db.query('insert into auth.users values($1)', [uid(n)]);
       await db.query('insert into profiles values($1,$2,$3,$4)', [uid(n), 'User ' + n, n === 5 ? 'loader' : n === 3 ? 'Кладовщик' : 'storekeeper', n === 4 ? 'odyssey' : 'chateau_alvisa']);
@@ -64,10 +66,17 @@ test('handover RPCs enforce isolation, acceptance, expiry, automatic completion 
     const req = uid(100);
     const sent = await scalar('select send_my_shift_handover($1,$2,$3) data', [req, JSON.stringify(['Прокачать после 00:00']), 'Стикеров на 50 палет']);
     assert.equal(sent.recipients, 3); // 2, 3 and 7: same branch, same canonical position, same shift.
+    const outgoing = await scalar('select get_my_outgoing_shift_handovers() data');
+    assert.equal(outgoing.length, 1);
+    assert.deepEqual(outgoing[0].recipients.map(row => row.name), ['User 2', 'User 3', 'User 7']);
+    assert.equal(outgoing[0].recipients.every(row => row.accepted_at === null), true);
+    assert.equal('tasks' in outgoing[0], false);
+    assert.equal('user_id' in outgoing[0].recipients[0], false);
     assert.equal((await scalar('select send_my_shift_handover($1,$2,$3) data', [req, '[]', 'Повтор'])).id, sent.id);
     await assert.rejects(db.query('select * from shift_handover_messages'), /permission denied/);
     await assert.rejects(db.query('select _complete_shift_checklist(1,false)'), /permission denied/);
     await as(4); assert.deepEqual((await scalar('select get_my_shift_handovers() data')).incoming, []);
+    assert.deepEqual(await scalar('select get_my_outgoing_shift_handovers() data'), []);
     await as(5); assert.deepEqual((await scalar('select get_my_shift_handovers() data')).incoming, []);
     await as(3);
     const ownReceipt = (await scalar('select get_my_shift_handovers() data')).incoming[0].id;
@@ -92,6 +101,9 @@ test('handover RPCs enforce isolation, acceptance, expiry, automatic completion 
     await db.query('update shift_handover_receipts set starts_at=$2,ends_at=$3 where id=$1', [receipt, currentWindow.starts_at, currentWindow.ends_at]);
     await as(2);
     const accepted = await scalar('select accept_my_shift_handover($1) data', [receipt]);
+    await as(1);
+    assert.ok((await scalar('select get_my_outgoing_shift_handovers() data'))[0].recipients.find(row => row.name === 'User 2').accepted_at);
+    await as(2);
     assert.equal(accepted.active.items.length, 1); assert.equal(accepted.active.items[0].done, false);
     assert.equal((await scalar('select accept_my_shift_handover($1) data', [receipt])).active.items.length, 1);
     const id = accepted.active.id;

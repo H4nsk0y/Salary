@@ -11,7 +11,7 @@ const actions = document.getElementById("offlineActions");
 const container = document.getElementById("offlineTimesheet");
 const initialUserId = offlineUserId();
 const page = query.get("timesheet");
-const snapshot = loadOfflineTimesheet(page);
+const snapshot = loadOfflineTimesheet(page, {departmentKey:query.get('department') || '',year:query.has('year')?query.get('year'):undefined,month:query.has('month')?query.get('month'):undefined});
 
 function addLink(label, href) {
   const link = document.createElement("a");

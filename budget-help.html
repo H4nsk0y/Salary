@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./styles/tailwind.css?v=20260920-1">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
   <link rel="stylesheet" href="./styles/pages/budget.css?v=20261121-3">
-  <link rel="stylesheet" href="./styles/pages/budget-help.css?v=20261122-1">
+  <link rel="stylesheet" href="./styles/pages/budget-help.css?v=20261221-1">
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1">
   <link rel="stylesheet" href="./styles/desktop-workspace.css?v=20261122-1">
 </head>
@@ -24,9 +24,9 @@
     <header class="guide-heading"><h1>Как работает бюджет</h1><p>От денег в наличии до дневного лимита: подробное руководство с примерами.</p><a class="budget-link" href="budget.html">Открыть мой бюджет →</a></header>
     <section class="guide-warning" aria-labelledby="betaTitle"><h2 id="betaTitle">Активная разработка</h2><p><strong>Раздел ещё развивается. Его логика сложная: даты, сверки, переносы выплат, резервы и архивы влияют друг на друга. Возможны ошибки и неточные результаты. Пока не доверяйте расчётам полностью.</strong></p><p>Сверяйте деньги с банком и наличными, выплаты — с фактическими поступлениями, оплату — с чеками. Это помощник для планирования, а не банковская выписка или гарантия, что денег хватит. Примеры ниже условные, это не ваши персональные суммы. Бюджет доступен всем зарегистрированным пользователям, но расчёты по-прежнему нужно проверять.</p></section>
     <div class="guide-layout">
-      <aside><nav class="guide-toc" aria-label="Содержание руководства"><h2>Содержание</h2><ul>
+      <aside><details class="guide-toc" open><summary>Содержание</summary><nav aria-label="Содержание руководства"><ul>
         <li><a href="#start">С чего начать</a></li><li><a href="#balances">Три главных показателя</a></li><li><a href="#checkpoints">Сверка остатка</a></li><li><a href="#expenses">Ежедневные расходы</a></li><li><a href="#bills">Обязательные платежи</a></li><li><a href="#periods">Периоды платежей</a></li><li><a href="#duplicates">Защита от повторов</a></li><li><a href="#incomes">Поступления из Salary</a></li><li><a href="#calendar">Даты и переносы</a></li><li><a href="#auto-income">Зачисление в 13:00</a></li><li><a href="#daily">Ползунок и максимум</a></li><li><a href="#reserve">Учёт обязательных платежей</a></li><li><a href="#people">Количество людей</a></li><li><a href="#archives">Архивы и удаление</a></li><li><a href="#notifications">Пуши и цветовые сигналы</a></li><li><a href="#privacy">Сохранение и приватность</a></li><li><a href="#faq">Частые вопросы</a></li><li><a href="#check">Если что-то не сходится</a></li>
-      </ul></nav></aside>
+      </ul></nav></details></aside>
       <article class="guide-content">
         <section id="start"><h2>1. С чего начать</h2><p>Представьте один общий кошелёк. Часть денег находится на карте, часть — наличными. Бюджет не видит ваши банковские счета и не знает о покупке, пока вы её не внесли. Его исходная точка — сумма, которую вы сами указали.</p><ol>
           <li><strong>Войдите в свой аккаунт Salary.</strong> Отдельный вход для бюджета не нужен. Раздел «Мой бюджет» находится в шапке сайта; каждый пользователь видит только свои данные.</li>
@@ -97,5 +97,6 @@
   </main>
   <div data-app-footer></div>
   <script type="module" src="./js/nav.js?v=20261203-3"></script>
+  <script type="module" src="./js/budget-help.js?v=20261221-1"></script>
 </body>
 </html>

@@ -79,5 +79,16 @@ test('personal annual tab: own reads, responsive layout, money protection, stale
     await page.evaluate(()=>{window.fixture.user='another-user';window.fixture.auth('SIGNED_IN',{user:{id:'another-user'}});});assert.equal(await page.locator('.personal-year-hours').count(),0);assert.match(await page.locator('#personalYearPanel').innerText(),/Аккаунт изменился/);
     assert.deepEqual(errors,[]);
     await page.goto(base+'/awards.html?tab=review&year=2024');await page.getByRole('status').filter({hasText:'нет сохранённых'}).waitFor();assert.equal(await page.locator('#awardsPanel').isVisible(),false);
+    await page.goto(base+'/year-review.html?year=2026');
+    await page.locator('#story').waitFor({state:'visible'});
+    assert.equal(await page.locator('#totalHours').textContent(),'220');
+    assert.equal(await page.locator('#paymentsValue').textContent(),'Сумма скрыта');
+    await page.locator('.story-button').evaluate(node=>node.scrollIntoView());
+    await page.locator('.story-button').click();
+    await page.locator('.money-pin-modal .money-pin-input').fill('1234');
+    await page.locator('.money-pin-modal').getByRole('button',{name:'Показать',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#paymentsValue').textContent.includes('72'));
+    assert.match(await page.locator('#paymentsValue').textContent(),/72\s*000/);
+    assert.match(await page.locator('#paymentsCaption').textContent(),/120 шт/);
   }finally{await context.close();await browser.close();}
 });

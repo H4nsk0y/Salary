@@ -1375,6 +1375,7 @@ td.shift-comment-cell.has-shift-comment::after {
         box-shadow: none;
       }
 
+      .admin-shell.is-building .admin-matrix { visibility: hidden; }
       .admin-icon-action {
         position: relative;
         display: inline-flex;

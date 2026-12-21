@@ -14,7 +14,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests" />
   <link rel="stylesheet" href="./styles/tailwind.css?v=20260920-1" />
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
-  <link rel="stylesheet" href="./styles/pages/fortune.css?v=20261208-1" />
+  <link rel="stylesheet" href="./styles/pages/fortune.css?v=20261221-1" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
@@ -22,7 +22,7 @@
   <script src="./js/pageLoaderBoot.js?v=20261204-1"></script>
   <div data-app-header data-active="profile"></div>
   <main class="fortune-shell app-header-offset">
-    <header class="fortune-heading"><h1>Шар судьбы</h1><a href="settings.html">Настройки</a></header>
+    <header class="fortune-heading"><h1>Шар судьбы</h1><nav class="fortune-links" aria-label="Инструменты"><a href="random-picker.html">Выбрать случайно из списка</a><a href="settings.html">Настройки</a></nav></header>
     <div id="fortuneScene" class="fortune-scene" aria-label="Вращающийся многогранник"></div>
     <form id="fortuneForm" class="fortune-form">
       <label class="sr-only" for="fortuneQuestion">Вопрос</label>

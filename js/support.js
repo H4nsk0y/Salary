@@ -34,6 +34,10 @@ options?.addEventListener("click", (event) => {
   qrImage.src = bank.src;
   qrImage.alt = bank.alt;
   qrCaption.textContent = bank.label;
+  const save = document.getElementById('saveQr');
+  save.href = bank.src;
+  save.download = 'ALVISA-Salary-' + option.dataset.bank + bank.src.slice(bank.src.lastIndexOf('.'));
+  save.setAttribute('aria-label', 'Сохранить QR-код · ' + bank.label);
   qrPlaceholder.classList.add("hidden");
   qrPanel.classList.remove("hidden");
 });

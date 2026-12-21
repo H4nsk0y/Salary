@@ -53,6 +53,7 @@ let hasOwnerAccess = false;
 let departmentsLoading = false;
 let loadedDepartments = null;
 let previousBodyOverflow = "";
+let ownerContextKey = '', recentDepartment = '';
 
 openDepartmentsBtn?.addEventListener("click", () => {
   if (!hasOwnerAccess || departmentsDialog.open) return;
@@ -63,6 +64,7 @@ openDepartmentsBtn?.addEventListener("click", () => {
   departmentsDialog.showModal();
   openDepartmentsBtn.setAttribute("aria-expanded", "true");
   departmentSearch.focus();
+  requestAnimationFrame(() => departmentsGrid.querySelector('[aria-current="true"]')?.scrollIntoView({block:'center'}));
 });
 document.getElementById("closeDepartmentsBtn")?.addEventListener("click", () => departmentsDialog.close());
 departmentsDialog?.addEventListener("close", () => {
@@ -159,6 +161,11 @@ function renderDepartments(departments) {
     row.dataset.search = `${name} ${department.key}`.toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
     const link = document.createElement("a");
     link.href = `admin.html?department=${encodeURIComponent(department.key)}`;
+    if (recentDepartment === department.key) link.setAttribute('aria-current', 'true');
+    link.addEventListener('click', () => {
+      recentDepartment = department.key;
+      try { sessionStorage.setItem(ownerContextKey, recentDepartment); } catch { /* Optional navigation memory. */ }
+    });
     link.setAttribute("aria-label", `Открыть табель: ${name}`);
     const title = document.createElement("span");
     title.textContent = name;
@@ -568,6 +575,8 @@ addEditorBtn?.addEventListener("click", async () => {
     }
 
     hasOwnerAccess = true;
+    ownerContextKey = 'alvisa.owner.last-department:' + profile.user_id;
+    try { recentDepartment = sessionStorage.getItem(ownerContextKey) || ''; } catch { /* Storage may be disabled. */ }
     document.getElementById("ownerActions").hidden = false;
 
     startPresenceHeartbeat("Owner: отделы");

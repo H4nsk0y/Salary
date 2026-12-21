@@ -103,7 +103,7 @@
 }
 
 @media (min-width: 1680px) {
-  body[data-desktop-workspace="schedule"] :is(.schedule-workers, .schedule-other-people) {
+  body[data-desktop-workspace="schedule"] .schedule-branch-people {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }

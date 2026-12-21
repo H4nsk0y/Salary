@@ -14,6 +14,7 @@ import {
   saveScheduleSnapshot,
 } from "./scheduleCache.js";
 import { setUiStatus } from "./uiStatus.js";
+import { BRANCH_OPTIONS } from './features/employeeProfileOptions.js';
 
 document.body.classList.add("is-loaded");
 
@@ -124,13 +125,13 @@ function isSameHours(value, expected) {
 }
 
 function isRestAfterNightShift(day, night) {
-  return isSameHours(day, 2) && isSameHours(night, 5);
+  return (isSameHours(day, 2) || isSameHours(day, 1)) && isSameHours(night, 5);
 }
 
 function isNightShiftStart(day, night) {
   return (
     (isSameHours(day, 2) && isSameHours(night, 2)) ||
-    (isSameHours(day, 4) && isSameHours(night, 7))
+    ((isSameHours(day, 4) || isSameHours(day, 3)) && isSameHours(night, 7))
   );
 }
 
@@ -355,7 +356,7 @@ function createDayCard(dateText, dateRows, offset) {
   workBlock.className = "schedule-workers mt-5 grid gap-3";
 
   if (working.length) {
-    working.forEach((row) => workBlock.appendChild(createPersonRow(row)));
+    appendBranchGroups(workBlock, working);
   } else {
     const empty = document.createElement("div");
     empty.className = "rounded-2xl bg-slate-950/25 p-4 text-sm text-slate-400 ring-1 ring-white/10";
@@ -375,13 +376,38 @@ function createDayCard(dateText, dateRows, offset) {
 
     const otherList = document.createElement("div");
     otherList.className = "schedule-other-people mt-3 grid gap-3";
-    other.forEach((row) => otherList.appendChild(createPersonRow(row)));
+    appendBranchGroups(otherList, other);
 
     details.append(summary, otherList);
     card.appendChild(details);
   }
 
   return card;
+}
+
+function appendBranchGroups(container, people) {
+  const groups = new Map();
+  for (const person of people) {
+    const key = String(person.branch ?? '').trim();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(person);
+  }
+  const labels = new Map(BRANCH_OPTIONS);
+  for (const [key, members] of groups) {
+    const group = document.createElement('div');
+    group.className = 'schedule-branch';
+    if (key || groups.size > 1) {
+      const heading = document.createElement('h3');
+      heading.className = 'schedule-branch-title';
+      heading.textContent = key ? labels.get(key) || 'Другой филиал' : 'Филиал не указан';
+      group.append(heading);
+    }
+    const memberList = document.createElement('div');
+    memberList.className = 'schedule-branch-people';
+    members.forEach(person => memberList.append(createPersonRow(person)));
+    group.append(memberList);
+    container.append(group);
+  }
 }
 
 function render() {

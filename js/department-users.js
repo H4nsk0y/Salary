@@ -4,6 +4,7 @@ import { POSITION_OPTIONS, BRANCH_OPTIONS } from "./features/employeeProfileOpti
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";
 import { startPresenceHeartbeat } from "./presence.js";
 import "./scrollbar.js";
+import { createEmployeeSearchIndex, employeeSearchWords, matchesEmployeeSearch } from './features/employeeSearch.js';
 
 const list = document.getElementById("departmentUsersList");
 const search = document.getElementById("employeeSearch");
@@ -11,6 +12,9 @@ const errorBox = document.getElementById("departmentUsersError");
 const dialog = document.getElementById("employeeDialog");
 const body = document.getElementById("employeeDialogBody");
 let users = [];
+const positionSearchLabels = new Map(POSITION_OPTIONS);
+const searchIndex = createEmployeeSearchIndex(user => [user.display_name, user.position, positionSearchLabels.get(user.position)]);
+const userRows = new WeakMap();
 let requestVersion = 0;
 const LEAVE_LABELS = { vacation: "ОТ", vac_paid: "ОТ", vac_unpaid: "ОД", vac_unpaid_required: "ОЗ", sick: "Б", edu_paid: "У", edu_unpaid: "УД", not_employed: "НТ", dismissed: "УВ" };
 function element(tag, value = "", className = "") {
@@ -50,11 +54,12 @@ function action(label, path, callback) {
   return button;
 }
 function render() {
-  list.replaceChildren();
-  const term = search.value.trim().toLocaleLowerCase("ru");
-  const visible = users.filter((user) => `${user.display_name || ""} ${user.position || ""}`.toLocaleLowerCase("ru").includes(term));
+  const terms = employeeSearchWords(search.value);
+  const visible = users.filter(user => matchesEmployeeSearch(searchIndex(user), terms));
   document.getElementById("employeeCount").textContent = `${visible.length} / ${users.length}`;
+  const desired=[];
   for (const user of visible) {
+    if(userRows.has(user)){desired.push(userRows.get(user));continue;}
     const row = element("article", "", "department-user-row");
     const name = element("div", user.display_name || "Сотрудник", "department-user-name");
     name.append(element("div", new Map(POSITION_OPTIONS).get(user.position) || user.position || "Должность не указана", "department-user-meta"));
@@ -67,9 +72,12 @@ function render() {
       action("Посмотреть табель", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>', () => viewTimesheet(user)),
     );
     row.append(name, details, actions);
-    list.append(row);
+    userRows.set(user,row);desired.push(row);
   }
-  if (!visible.length) list.append(element("p", "Сотрудники не найдены."));
+  desired.forEach((row,index)=>{if(list.children[index]!==row)list.insertBefore(row,list.children[index]??null);});
+  const wanted=new Set(desired);
+  for(const row of [...list.children])if(!wanted.has(row))row.remove();
+  if (!visible.length) list.replaceChildren(element("p", "Сотрудники не найдены."));
 }
 function open(user, suffix) {
   requestVersion += 1;

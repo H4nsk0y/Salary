@@ -433,6 +433,8 @@
         background: rgba(30, 64, 94, .25);
         color: #d6eaff;
       }
+      #inviteNotice { margin-bottom: 18px; border-color: rgba(198,161,91,.35); background: rgba(198,161,91,.08); color: #ead3a5; }
+      #dismissInvite { margin-top: 9px; padding: 6px 9px; border: 1px solid rgba(198,161,91,.35); border-radius: 5px; background: transparent; color: inherit; font: inherit; }
 
       .submit-button {
         width: 100%;
@@ -635,6 +637,7 @@
             </button>
           </div>
 
+          <div id="inviteNotice" class="message hidden" role="status" aria-live="polite"><span id="inviteNoticeText"></span><button id="dismissInvite" class="hidden" type="button">Продолжить без приглашения</button></div>
           <form id="authForm" class="auth-form" novalidate>
             <div class="form-heading">
               <h2 id="formTitle">Вход</h2>
@@ -731,7 +734,7 @@
     </div>
 
     <script type="module" src="./js/pwa.js"></script>
-    <script type="module" src="./js/login.js?v=20260913-1"></script>
+  <script type="module" src="./js/login.js?v=20261221-1"></script>
     <script type="module" src="./js/footer.js?v=20260802-2"></script>
   </body>
 </html>

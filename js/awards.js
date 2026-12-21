@@ -14,6 +14,7 @@ let musicBlob='',cleanupReveal=null;
 let boundaryTimer=0,serverOffset=0;
 let personalReview=null,personalImport=null;
 const openedResults=new Set();
+const expandedDepartments=new Set();
 const period=()=>context?.periods.find(p=>p.kind===kind);
 function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text||kind==='review';}
 function saveDemo(){if(demo)try{localStorage.setItem('alvisa.awards.demo.v1',JSON.stringify(demo.state));}catch{}}
@@ -25,8 +26,10 @@ function updateSubmit(){const p=period(),d=drafts[kind],count=[...normalizeAward
 function renderPeople(){
   const root=$('awardsCandidates');root.replaceChildren();const groups=awardGroups(candidates,$('awardsSearch').value);
   if(!groups.length){root.append(el('p','awards-status','Сотрудники не найдены.'));return;}
-  for(const group of groups){const section=el('details','awards-department');section.open=Boolean($('awardsSearch').value.trim());
-    section.append(el('summary','',`${group.name} · ${group.people.length}`));const people=el('div','awards-people');
+  for(const group of groups){const section=el('details','awards-department');section.dataset.department=group.people[0]?.department_key??group.name;section.open=expandedDepartments.has(section.dataset.department)||Boolean($('awardsSearch').value.trim());
+    const summary=el('summary','',`${group.name} · ${group.people.length}`);
+    summary.addEventListener('click',()=>{if(section.open)expandedDepartments.delete(section.dataset.department);else expandedDepartments.add(section.dataset.department);});
+    section.append(summary);const people=el('div','awards-people');
     for(const person of group.people){const label=el('label','awards-person'),input=el('input');input.type='radio';input.name='nominee';input.value=person.user_id;
       input.checked=drafts[kind].selected===person.user_id;input.disabled=busy||!context?.eligible||!canChangeAward(period())||Boolean(period()?.own&&!editing[kind]);
       label.append(input);const image=safeAvatarUrl(person.avatar_url,person.user_id);
@@ -138,7 +141,7 @@ async function init(){try{await requireSession();}catch{location.href=`login.htm
     const {createAwardsDemo}=await import('./features/awardsDemo.js');let saved=null;try{saved=JSON.parse(localStorage.getItem('alvisa.awards.demo.v1'));}catch{}
     demo=createAwardsDemo(saved);
     for(const [id,key] of [['demoClosed','closed'],['demoTie','tie'],['demoEmpty','empty']]){$(id).checked=demo.state[key];$(id).addEventListener('change',()=>{demo.state[key]=$(id).checked;saveDemo();void load();});}
-    $('demoReset').addEventListener('click',()=>{demo.reset();for(const id of ['demoClosed','demoTie','demoEmpty'])$(id).checked=false;
+    $('demoReset').addEventListener('click',()=>{demo.reset();expandedDepartments.clear();for(const id of ['demoClosed','demoTie','demoEmpty'])$(id).checked=false;
       for(const k of ['month','year']){drafts[k]={selected:'',reason:'',requestId:''};editing[k]=false;}saveDemo();void load();});
     $('demoNext').addEventListener('click',()=>{demo.nextMonth();$('demoClosed').checked=false;drafts.month={selected:'',reason:'',requestId:''};editing.month=false;saveDemo();void load();});
     $('demoMusic').addEventListener('change',e=>{const file=e.target.files[0];if(musicBlob)URL.revokeObjectURL(musicBlob);musicBlob=file?URL.createObjectURL(file):'';music=musicBlob||AWARD_REVEAL_MUSIC;});

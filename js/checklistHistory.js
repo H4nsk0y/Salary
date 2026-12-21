@@ -50,10 +50,17 @@ function render(rows) {
     );
     summary.append(caption, element("div", "entry-percent", `${progress.percent}%`));
     const list = element("div", "items");
-    items.forEach((item) => {
-      const row = element("div", `item${item.done ? " done" : ""}`);
-      row.append(element("span", "", item.done ? "✓" : "○"), element("span", "", item.text));
-      list.append(row);
+    let populated = false;
+    entry.addEventListener('toggle', () => {
+      if (!entry.open || populated) return;
+      populated = true;
+      const fragment = document.createDocumentFragment();
+      items.forEach((item) => {
+        const row = element("div", `item${item.done ? " done" : ""}`);
+        row.append(element("span", "", item.done ? "✓" : "○"), element("span", "", item.text));
+        fragment.append(row);
+      });
+      list.append(fragment);
     });
     entry.append(summary, list);
     archiveList.append(entry);

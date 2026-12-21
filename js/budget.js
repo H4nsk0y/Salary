@@ -32,6 +32,7 @@ let loadRequest = null;
 let spendingContext = '';
 let previewDaily = 0;
 let countdownDate = null;
+let rebaseEditor = null;
 const text = (id, value) => { $(id).textContent = value; };
 const button = (title, action) => {
   const node = document.createElement('button');
@@ -96,7 +97,12 @@ async function save(next) {
     text("status", "Сохранено");
   } catch (error) {
     if (error instanceof BudgetConflict) {
-      try { await load(); } catch { ready = false; }
+      try { await load(); } catch {
+        ready = false;
+        throw new Error('Бюджет изменён на другом устройстве, но свежие данные недоступны. Ваш ввод сохранён. Закройте форму и обновите бюджет перед повторной записью.');
+      }
+      rebaseEditor?.();
+      throw new Error('Бюджет изменён на другом устройстве. Загружены свежие данные; ваш ввод сохранён. Проверьте сумму и нажмите «Сохранить» ещё раз.');
     }
     throw error;
   } finally {
@@ -192,6 +198,7 @@ function field(label, name, type, value = '', options = {}) {
 }
 
 function editor(title, action, remove, submit = 'Сохранить', pending = 'Сохраняем…') {
+  rebaseEditor = null;
   form.dataset.pending = pending;
   actionReturnFocus = document.activeElement;
   text('feedback', '');
@@ -215,6 +222,7 @@ dialog.addEventListener('cancel', event => {
   if ($('submit').disabled) event.preventDefault();
 });
 dialog.addEventListener('close', () => {
+  rebaseEditor = null;
   actionReturnFocus?.focus({ preventScroll: true });
 });
 form.onsubmit = async event => {
@@ -272,6 +280,7 @@ function record(type, row = {}, settle = false) {
   if (!ready || loadRequest) { text('status', 'Бюджет ещё загружается.'); return; }
   const today = todayISO();
   editor(settle ? (type === 'bill' ? 'Отметить оплату' : 'Отметить поступление') : type === 'balance' ? 'Деньги в наличии' : labels[type], async data => {
+    if (row.id && !state.records.some(entry => entry.id === row.id) && row.source !== 'salary') throw new Error('Запись уже удалена на другом устройстве. Введённые поля оставлены для проверки.');
     const next = {
       ...row, id: row.id ?? crypto.randomUUID(), type,
       title: data.title?.trim() || labels[type],
@@ -304,6 +313,11 @@ function record(type, row = {}, settle = false) {
     }
     await update(next);
   }, row.id && !settle ? () => save({ ...state, records: state.records.filter(r => r.id !== row.id) }) : null);
+  rebaseEditor = () => {
+    if (!row.id) return;
+    const latest = state.records.find(entry => entry.id === row.id);
+    if (latest) row = latest;
+  };
   if (!settle && type !== 'balance') field('Название', 'title', 'text', row.title, { required: type !== 'expense', maxLength: 90 });
   field('Сумма в ₽', 'amount', 'number', row.amount === undefined ? '' : (row.amount + (type === 'balance' ? (row.expenseCarry ?? 0) + (row.billCarry ?? 0) : 0)) / 100,
     { min: type === 'balance' ? -1000000000 : type === 'income' ? 0 : .01, max: 1000000000, step: .01 });
@@ -550,6 +564,7 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && ready && !dialog.open && !busy) void refreshAll();
 });
 setInterval(() => {
+  if (document.hidden || busy || loadRequest) return;
   if (ready && !dialog.open && todayISO() !== renderedDay) {
     void refreshAll();
   }

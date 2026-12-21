@@ -1,6 +1,8 @@
-import { requireSession } from "./auth.js";
+import { requireSession, getSession } from "./auth.js";
 import { getMyProfile, listMyTimesheetsByYear } from "./db.js";
-import { buildYearReview } from "./yearReviewStats.js";
+import { preparePersonalYearReview } from './features/preparePersonalYearReview.js';
+import {createMoneyAccessGuard,isMoneyProtectionEnabled} from './moneyPrivacy.js';
+import {supabase} from './supabaseClient.js';
 
 const loading = document.getElementById("loading");
 const errorView = document.getElementById("errorView");
@@ -103,11 +105,21 @@ function render(profile, summary) {
   const line = document.getElementById("busiestMonthLine");
   if (line) line.style.width = `${Math.min(100, Math.max(8, (summary.busiestMonth?.hours || 0) / Math.max(summary.totalHours, 1) * 420))}%`;
 
-  if (summary.savedPayments > 0) {
+  if (summary.savedPayments > 0 && !isMoneyProtectionEnabled(profile)) {
     setText("paymentsValue", `${formatNumber(summary.savedPayments)} ₽`);
-    setText("paymentsCaption", summary.confirmedPaymentMonths === summary.paymentMonths
-      ? `Фактически подтверждённые выплаты за ${summary.paymentMonths} мес.`
-      : `Сумма по сохранённым итогам за ${summary.paymentMonths} мес.; часть месяцев рассчитана автоматически.`);
+    setText("paymentsCaption", `В шайбах это - ${summary.snusUnits} шт.`);
+  }
+  if (isMoneyProtectionEnabled(profile)) {
+    setText('paymentsValue', 'Сумма скрыта'); setText('paymentsCaption', '');
+    const unlock=document.createElement('button');unlock.type='button';unlock.className='story-button';unlock.textContent='Показать';
+    const guard=createMoneyAccessGuard(profile);
+    unlock.addEventListener('click',async()=>{
+      unlock.disabled=true;
+      try {if(!await guard())return;const session=await getSession();if(session?.user?.id!==profile.user_id)return;
+        setText('paymentsValue',`${formatNumber(summary.savedPayments)} ₽`);setText('paymentsCaption',`В шайбах это - ${summary.snusUnits} шт.`);unlock.remove();
+      }catch{setText('paymentsCaption','Не удалось проверить доступ. Повторите попытку.');}finally{unlock.disabled=false;}
+    });
+    document.getElementById('paymentsCaption').after(unlock);
   }
 }
 
@@ -125,7 +137,13 @@ async function init() {
       listMyTimesheetsByYear(year, { withPayload:true }),
     ]);
     if (!rows.some((row) => row?.payload)) throw new Error(`За ${year} год пока нет сохранённых табелей.`);
-    render(profile, buildYearReview(rows, year));
+    const summary=await preparePersonalYearReview(rows,year,profile);
+    const session=await getSession();
+    if (!profile?.user_id || session?.user?.id!==profile.user_id) throw new Error('Аккаунт изменился. Обновите страницу.');
+    render(profile, summary);
+    supabase.auth.onAuthStateChange((_event,current)=>{
+      if(current?.user?.id!==profile.user_id){story.classList.add('hidden');setText('paymentsValue','—');location.replace('login.html?next=year-review.html');}
+    });
     loading.classList.add("hidden");
     story.classList.remove("hidden");
     scenes[0]?.classList.add("is-visible");

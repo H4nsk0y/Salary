@@ -1200,3 +1200,4 @@ html, body {
       .vacation-calendar-day { min-height: 34px; aspect-ratio: auto; font-size: 10px; }
       .vacation-calendar-legend { gap: 7px; }
     }
+input.is-unsaved, select.is-unsaved { border-color:#c6a15b !important; box-shadow:inset 3px 0 #c6a15b; }

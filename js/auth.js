@@ -5,6 +5,10 @@ let sessionResolved = false;
 let sessionPromise = null;
 
 function rememberSession(session) {
+  if (cachedSession?.user?.id && cachedSession.user.id !== session?.user?.id) {
+    const previousUserId = cachedSession.user.id;
+    void import('./features/offlineTimesheets.js').then(({clearOfflineTimesheets}) => clearOfflineTimesheets(previousUserId)).catch(() => {});
+  }
   cachedSession = session ?? null;
   sessionResolved = true;
   sessionPromise = Promise.resolve(cachedSession);

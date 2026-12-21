@@ -17,6 +17,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
   <link rel="stylesheet" href="./styles/tailwind.css?v=20260920-1" />
+  <link rel="preload" href="./fonts/Anticva-Regular.otf" as="font" type="font/otf" crossorigin />
+  <link rel="preload" href="./images/alvisa-home-production-mobile.webp" as="image" media="(max-width: 640px)" fetchpriority="high" />
+  <link rel="preload" href="./images/alvisa-home-production.webp" as="image" media="(min-width: 641px)" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -424,7 +427,7 @@
     }
 
     @media (max-width: 640px) {
-      .hero-image-motion { background-position: 32% center; }
+      .hero-image-motion { background-image: url("./images/alvisa-home-production-mobile.webp"); background-position: 32% center; }
 
       .home-hero::before { background: rgba(5, 7, 8, .42); }
 

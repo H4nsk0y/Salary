@@ -8,10 +8,13 @@ import { readFile } from 'node:fs/promises';
 function fixture(ids) {
   const nodes = new Map();
   class Element {
-    constructor(tag) { this.tagName=tag;this.children=[];this.events=new Map();this.classList={toggle(){},add(){},remove(){}};this.value='';this.hidden=false;this.disabled=false;this.text=''; }
+    constructor(tag) { this.tagName=tag;this.children=[];this.events=new Map();this.classList={toggle(){},add(){},remove(){}};this.dataset={};this.value='';this.hidden=false;this.disabled=false;this.text=''; }
     set textContent(value) {this.text=String(value);this.children=[];}
     get textContent() {return this.text+this.children.map(n=>typeof n==='string'?n:n.textContent).join('');}
     append(...items) {this.children.push(...items);}
+    after() {}
+    querySelector(selector) {return find(this,node=>selector.startsWith('.')&&String(node.className??'').split(' ').includes(selector.slice(1)));}
+    get lastElementChild(){return this.children.at(-1);}
     replaceChildren(...items) {this.text='';this.children=items;}
     setAttribute(name,value) {this[name]=value;}
     addEventListener(name,fn) {this.events.set(name,fn);}
@@ -24,7 +27,8 @@ function fixture(ids) {
   return {nodes,find,document:{createElement:tag=>new Element(tag),getElementById:id=>nodes.get(id)??[...nodes.values()].map(n=>find(n,c=>c.id===id)).find(Boolean),addEventListener(){} }};
 }
 async function setup(file, f, extras) {
-  const context=vm.createContext({document:f.document,location:{href:'',hash:''},crypto:{randomUUID},console,requireSession:async()=>({user:{id:'author'}}),...extras});
+  const context=vm.createContext({document:f.document,location:{href:'',hash:''},crypto:{randomUUID},console,requireSession:async()=>({user:{id:'author'}}),
+    IntersectionObserver:class {observe(){}unobserve(){}disconnect(){}},localStorage:{getItem(){return null;},setItem(){}},supabase:{auth:{onAuthStateChange(){}}},...extras});
   const helper=await readFile(new URL('../js/features/ideaReplies.js',import.meta.url),'utf8');
   vm.runInContext(helper.replace(/export /g,''),context);
   vm.runInContext('const el = ideaElement;',context);
@@ -68,7 +72,7 @@ test('author list opens an older notification target, appends pages without dupl
   });
   await context.init();
   assert.equal(f.nodes.get('myIdeasList').children.length,31);
-  assert.equal(f.document.getElementById('idea-1').scrolled,true);
+  assert.equal(f.document.getElementById('idea-1').querySelector('.idea-replies').lastElementChild.scrolled,true);
   await f.nodes.get('moreIdeasBtn').emit('click');await new Promise(r=>setImmediate(r));
   assert.deepEqual(cursors,[null,2]);assert.equal(f.nodes.get('myIdeasList').children.length,31);
   assert.equal(f.nodes.get('moreIdeasBtn').hidden,true);

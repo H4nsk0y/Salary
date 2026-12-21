@@ -26,7 +26,8 @@ test("static application stays inside conservative size budgets", () => {
   // This is the repository total, not the payload downloaded by one page.
   // Reserve 16 KB for the new screen and its integration with the screensaver.
   assert.ok(motivationBytes <= 16_000, `motivation JavaScript grew to ${motivationBytes} bytes`);
-  assert.ok(scriptBytes("js/features/checklistHandover.js") <= 9_000, "handover UI exceeded 9 KB");
+  // Includes the sender's accepted/pending receipt list, loaded only with the checklist.
+  assert.ok(scriptBytes("js/features/checklistHandover.js") <= 11_000, "handover UI exceeded 11 KB");
   // Another 12 KB covers checklist handover UI, RPC wrappers and deadline refresh.
   // Dated salary periods and owner-only transfer controls share the existing calculator.
   assert.ok(scriptBytes("js/features/datedPay.js") <= 10_000, "dated pay calculator exceeded 10 KB");
@@ -44,7 +45,9 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(scriptBytes('js/features/timesheetMerge.js')<=7_000,'timesheet merging exceeded 7 KB');
   assert.ok(scriptBytes('js/features/timesheetExport.js')+scriptBytes('js/features/timesheetExportModel.js')+scriptBytes('js/features/timesheetWorkbook.js')<=28_000,'optional Excel export exceeded 28 KB');
   assert.ok(bytes('vendor/exceljs/exceljs-4.4.0.min.js')<=1_000_000,'optional pinned Excel browser bundle exceeded 1 MB');
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  // Follow-up screens: local picker, shared yearly preparation, draft/conflict handling and diagnostics.
+  // These modules are page-specific, not additional code on every first load.
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000 + 40_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {

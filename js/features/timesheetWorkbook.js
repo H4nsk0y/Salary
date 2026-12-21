@@ -104,11 +104,14 @@ export function createSalaryWorkbook(ExcelJS,model){
     for(const person of people){entries.push({person,row:nextRow});nextRow+=3;}
   }
   for(const [index,{person,row}] of entries.entries()){
+    const textLengths=[person.name,model.departmentFullName||'',person.position].map(text=>String(text).length);
+    const lineCounts=textLengths.map((length,i)=>Math.ceil(length/[27,30,21][i]));
+    const employeeRowHeight=Math.max(22,Math.ceil(Math.max(...lineCounts)*14/3));
     for(let r=row;r<row+3;r++)for(let c=2;c<=comment;c++){
       const cell=sheet.getCell(r,c);cell.font={name:'Calibri',size:10,color:{argb:'FF24292E'}};cell.numFmt='General';
       const offDay=c>=first&&c<=last&&model.highlightedDays[c-first];
       cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:offDay?(index%2?'FFF0E4C9':'FFFAF1DC'):index%2?'FFF2F4F5':'FFFFFFFF'}};
-      cell.alignment={vertical:'middle',horizontal:c>=first&&c<comment?'center':'left',wrapText:true};sheet.getRow(r).height=22;
+      cell.alignment={vertical:'middle',horizontal:c>=first&&c<comment?'center':'left',wrapText:true};sheet.getRow(r).height=employeeRowHeight;
     }
     [2,3,4,5,...Array.from({length:13},(_,i)=>total+i)].forEach(c=>sheet.mergeCells(row,c,row+2,c));
     sheet.getCell(row,2).value=index+1;sheet.getCell(row,3).value=person.name;sheet.getCell(row,3).font={...sheet.getCell(row,3).font,bold:true};
@@ -139,6 +142,15 @@ export function createSalaryWorkbook(ExcelJS,model){
     }
   }
   const lastRow=nextRow-1;
+  let printedHeight=0;
+  for(let r=1;r<=5;r++)printedHeight+=sheet.getRow(r).height||18;
+  let previousEnd=5;
+  for(const {row} of entries){
+    const start=row-previousEnd===2?row-1:row;
+    let height=0;for(let r=start;r<row+3;r++)height+=sheet.getRow(r).height||18;
+    if(printedHeight+height>590){sheet.getRow(start-1).addPageBreak();printedHeight=62;}
+    printedHeight+=height;previousEnd=row+2;
+  }
   const divider={style:'thick',color:{argb:'FF24292E'}};
   for(let r=4;r<=lastRow;r++){
     if(r>=6&&sheet.getCell(r,monthTotal).master.col===2)continue;
@@ -152,6 +164,9 @@ export function createSalaryWorkbook(ExcelJS,model){
   for(let r=1;r<=lastRow;r++)if(!sheet.getRow(r).height)sheet.getRow(r).height=r===2?30:18;
   for(let c=comment+1;c<=16384;c++)sheet.getColumn(c).hidden=true;
   sheet.views=[{state:'frozen',xSplit:6,ySplit:5,showGridLines:false}];
-  sheet.pageSetup={orientation:'landscape',paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0,printArea:`B2:${column(comment)}${lastRow}`,printTitlesRow:'2:5'};
+  sheet.pageSetup={orientation:'landscape',paperSize:8,fitToPage:false,scale:85,fitToWidth:0,fitToHeight:0,
+    margins:{left:.25,right:.25,top:.35,bottom:.35,header:.15,footer:.15},pageOrder:'overThenDown',
+    printArea:`B2:${column(comment)}${lastRow}`,printTitlesRow:'4:5',printTitlesColumn:'B:C'};
+  sheet.headerFooter={oddFooter:'&LALVISA SALARY&C&P / &N&R'+model.year};
   return book;
 }

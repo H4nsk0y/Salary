@@ -2,9 +2,7 @@ import {getMyProfile,listMyTimesheetsByYear} from '../db.js';
 import {getSession} from '../auth.js';
 import {supabase} from '../supabaseClient.js';
 import {createMoneyAccessGuard,isMoneyProtectionEnabled,EYE_ICON,EYE_OFF_ICON} from '../moneyPrivacy.js';
-import {getProductionCalendarMonth,mergeProductionCalendarDefaults} from '../productionCalendar.js';
-import {hasDatedPay,hydrateDatedPay} from './datedPay.js';
-import {buildPersonalYearReview,personalYearRows} from './personalYearStats.js';
+import {preparePersonalYearReview} from './preparePersonalYearReview.js';
 
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const rub=n=>`${number.format(n)} ₽`,count=n=>number.format(n);
@@ -17,24 +15,6 @@ function workTimeAnalogy(stats){
   const days=stats.fullWorkDays===1?'целые сутки':`${count(stats.fullWorkDays)} полных суток`;
   const months={one:'месяц',few:'месяца',many:'месяцев',other:'месяца'}[new Intl.PluralRules('ru').select(stats.workMonths)];
   return `Это ${days} на работе.${stats.workMonths>=1?` Около ${count(stats.workMonths)} ${months} завод был твоим домом.`:''}`;
-}
-async function calendar(year,month,options){
-  let timer;
-  try{const result=await Promise.race([getProductionCalendarMonth(year,month,options),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('CALENDAR_TIMEOUT')),6000);})]);if(result.source==='statutory-fallback')throw new Error('CALENDAR_UNVERIFIED');return result;}
-  finally{clearTimeout(timer);}
-}
-async function prepare(row,profile){
-  const p={...row.payload,year:row.year,month:row.month},length=new Date(Date.UTC(row.year,row.month+1,0)).getUTCDate();
-  try{
-    if(hasDatedPay(p))return {...row,payload:await hydrateDatedPay(p,row.year,row.month,calendar)};
-    if(profile.branch==='chateau_alvisa'&&row.year===2026)return {...row,payload:mergeProductionCalendarDefaults(p,await calendar(row.year,row.month,{branch:profile.branch}))};
-    const complete=['isHoliday','isTransferredOff','isShortDay'].every(k=>Array.isArray(p[k])&&p[k].length>=length);
-    if(!complete){const c=await calendar(row.year,row.month,{branch:p.normSnapshot?.branch??profile.branch});
-      if(c.source==='statutory-fallback')return {...row,payload:{...p,reviewCalendarMissing:true}};
-      for(const k of ['isHoliday','isTransferredOff','isShortDay'])p[k]=c[k];
-    }
-    return {...row,payload:p};
-  }catch{return {...row,payload:{...p,reviewCalendarMissing:true}};}
 }
 
 export function createPersonalYearReview(root){
@@ -86,9 +66,9 @@ export function createPersonalYearReview(root){
       if(!session?.user?.id)throw new Error('AUTH');userId=session.user.id;
       const [own,rows]=await Promise.all([getMyProfile(),listMyTimesheetsByYear(year,{withPayload:true})]);
       if(token!==revision||!active)return;if(own?.user_id!==userId)throw new Error('AUTH');
-      const prepared=await Promise.all(personalYearRows(rows,year).map(row=>prepare(row,own)));
+      const prepared=await preparePersonalYearReview(rows,year,own);
       if(token!==revision||!active)return;
-      profile=own;stats=buildPersonalYearReview(prepared,year,profile);guard=createMoneyAccessGuard(profile);hidden=isMoneyProtectionEnabled(profile);loaded=true;render();
+      profile=own;stats=prepared;guard=createMoneyAccessGuard(profile);hidden=isMoneyProtectionEnabled(profile);loaded=true;render();
     }catch{if(token!==revision)return;status.textContent='Не удалось загрузить личные табели. Проверьте соединение и вход в аккаунт. Данные не изменены.';retry.hidden=false;}
   }
   select.addEventListener('change',()=>{const url=new URL(location.href);url.searchParams.set('year',select.value);history.replaceState(null,'',url);void load();});

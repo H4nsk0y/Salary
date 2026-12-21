@@ -1503,6 +1503,13 @@ export async function getMyShiftHandovers() {
   return data ?? { can_send: false, incoming: [] };
 }
 
+export async function getMyOutgoingShiftHandovers() {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('get_my_outgoing_shift_handovers');
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
 export async function sendMyShiftHandover({ requestId, tasks, note }) {
   await requireUserId();
   const { data, error } = await supabase.rpc("send_my_shift_handover", {
@@ -1666,11 +1673,15 @@ export async function listDepartmentShiftOverview({
   const date = String(startDate ?? "").trim();
   const normalizedDays = Number(days);
 
-  const { data, error } = await supabase.rpc("list_department_shift_overview", {
+  const args = {
     p_department_key: key || null,
     p_start_date: date || null,
     p_days: Number.isInteger(normalizedDays) ? normalizedDays : 2,
-  });
+  };
+  let { data, error } = await supabase.rpc("list_department_shift_overview_v2", args);
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    ({ data, error } = await supabase.rpc('list_department_shift_overview', args));
+  }
 
   if (error) throw error;
   return data ?? [];
@@ -2075,6 +2086,12 @@ export async function ownerGetDatabaseHealth() {
   };
 }
 
+export async function ownerGetDatabaseTables() {
+  const {data,error} = await supabase.rpc('owner_get_database_tables');
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
 export async function ownerDeleteDepartmentInvite(token) {
   const value = String(token ?? "").trim();
   if (!value) throw new Error("Не указан токен приглашения.");
@@ -2084,6 +2101,12 @@ export async function ownerDeleteDepartmentInvite(token) {
   });
 
   if (error) throw error;
+}
+
+export async function previewDepartmentInvite(token) {
+  const { data, error } = await supabase.rpc("preview_department_invite", { p_token: String(token ?? "").trim() });
+  if (error) throw error;
+  return Array.isArray(data) ? data[0] ?? null : data ?? null;
 }
 
 export async function acceptDepartmentInvite(token) {

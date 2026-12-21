@@ -53,6 +53,11 @@ test("profile hides months before hiring, keeps the hire month, and leaves saved
       "table.html?year=2026&month=7", "table.html?year=2026&month=8",
     ]);
     assert.match(await page.locator("#yearNetIncome").textContent(), /105\s*000/);
+    const originalName=await page.locator('#displayNameInput').inputValue();
+    await page.locator('#displayNameInput').fill(originalName+' Тест');
+    assert.equal(await page.locator('#displayNameInput').evaluate(node=>node.classList.contains('is-unsaved')),true);
+    await page.locator('#displayNameInput').fill(originalName);
+    assert.equal(await page.locator('#displayNameInput').evaluate(node=>node.classList.contains('is-unsaved')),false);
     await page.locator("#yearSelect").selectOption("2025");
     await list.getByText("Табели за годы до трудоустройства не отображаются.", { exact: true }).waitFor();
     assert.equal(await list.locator("a").count(), 0);

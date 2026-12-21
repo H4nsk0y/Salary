@@ -1,4 +1,4 @@
-import { getMyShiftHandovers, sendMyShiftHandover, acceptMyShiftHandover, sendPushNotifications } from '../db.js';
+import { getMyShiftHandovers, getMyOutgoingShiftHandovers, sendMyShiftHandover, acceptMyShiftHandover, sendPushNotifications } from '../db.js';
 
 const messages = [
   ['HANDOVER_NO_CURRENT_SHIFT', 'Сейчас нет активной смены в вашем табеле.'],
@@ -27,6 +27,8 @@ const date = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 
 export function createChecklistHandover({ beforeAccept, applyState, refreshChecklist }) {
   const root = document.getElementById('handoverSection');
   const list = document.getElementById('handoverIncoming');
+  const outgoingList = document.getElementById('handoverOutgoing');
+  let outgoing = [], outgoingError = false;
   const status = document.getElementById('handoverStatus');
   const form = document.getElementById('handoverForm');
   const send = document.getElementById('handoverSend');
@@ -69,6 +71,19 @@ export function createChecklistHandover({ beforeAccept, applyState, refreshCheck
       list.append(article);
     }
     if (!incoming.length) list.append(node('p', 'section-copy', 'Переданных заданий и заметок пока нет.'));
+    outgoingList?.replaceChildren();
+    if (outgoingList && (outgoing.length || outgoingError)) {
+      outgoingList.append(node('h3', '', 'Отправлено сменщикам'));
+      if (outgoingError) outgoingList.append(node('p', 'handover-meta', 'Статус получателей пока недоступен.'));
+      for (const message of outgoing) {
+        const recipients = (message.recipients ?? []).filter(person => Date.parse(person.ends_at) > now);
+        if (!recipients.length) continue;
+        const article = node('article', 'handover-row');
+        article.append(node('p', 'handover-meta', date.format(new Date(message.created_at)) + ' МСК'));
+        for (const person of recipients) article.append(node('p', 'handover-meta', `${person.name || 'Коллега'} · ${person.accepted_at ? 'Принято' : 'Ожидает принятия'}`));
+        outgoingList.append(article);
+      }
+    }
     const canSend = state.can_send && Date.parse(state.shift_ends_at) > now;
     send.disabled = !canSend || sending;
     document.getElementById('handoverUnavailable').hidden = Boolean(canSend);
@@ -78,7 +93,8 @@ export function createChecklistHandover({ beforeAccept, applyState, refreshCheck
   function plan() {
     clearTimeout(timer); timer = null;
     if (document.hidden) return;
-    const boundaries = [state?.shift_ends_at, ...(state?.incoming ?? []).flatMap(row => [row.starts_at, row.ends_at])]
+    const boundaries = [state?.shift_ends_at, ...(state?.incoming ?? []).flatMap(row => [row.starts_at, row.ends_at]),
+      ...outgoing.flatMap(message => (message.recipients ?? []).map(person => person.ends_at))]
       .map(value => Date.parse(value) - Date.now()).filter(value => value > 0);
     const delay = Math.min(60000, ...boundaries);
     timer = setTimeout(async () => {
@@ -88,8 +104,12 @@ export function createChecklistHandover({ beforeAccept, applyState, refreshCheck
   }
   async function refresh() {
     const expected = generation;
-    const received = await getMyShiftHandovers();
+    const [received, sent] = await Promise.all([
+      getMyShiftHandovers(),
+      getMyOutgoingShiftHandovers().then(rows => ({ rows })).catch(() => ({ rows: [], error: true })),
+    ]);
     if (expected !== generation) return;
+    outgoing = sent.rows; outgoingError = Boolean(sent.error);
     state = received; render();
   }
   document.getElementById('handoverRefresh').addEventListener('click', async () => {
@@ -112,6 +132,7 @@ export function createChecklistHandover({ beforeAccept, applyState, refreshCheck
       tasks.value = ''; note.value = ''; requestId = null; requestPayload = '';
       form.closest('details').open = false;
       setStatus(`Передано сотрудникам: ${result.recipients}.`);
+      await refresh().catch(() => undefined);
       if (result.department_key) {
         try { await sendPushNotifications({ departmentKey: result.department_key, type: 'shift_handover_ready' }); }
         catch { /* Server cron retries the notification; never resend the task. */ }
@@ -127,7 +148,7 @@ export function createChecklistHandover({ beforeAccept, applyState, refreshCheck
   window.addEventListener('pagehide', () => { clearTimeout(timer); timer = null; list.replaceChildren(); });
   return { clear() {
     generation += 1; state = null; clearTimeout(timer); timer = null;
-    list.replaceChildren(); tasks.value = ''; note.value = ''; status.textContent = ''; root.classList.add('hidden');
+    list.replaceChildren(); outgoingList?.replaceChildren(); outgoing = []; outgoingError = false; tasks.value = ''; note.value = ''; status.textContent = ''; root.classList.add('hidden');
   }, async init() {
     try { await refresh(); }
     catch (error) { root.classList.remove('hidden'); send.disabled = true; setStatus(handoverError(error), true); }

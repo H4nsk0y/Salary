@@ -48,3 +48,21 @@ function filterHelp() {
 }
 
 searchInput?.addEventListener("input", filterHelp);
+
+function revealLinkedTopic() {
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  if (!id) return;
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (searchInput?.value) { searchInput.value = ''; filterHelp(); }
+  let ancestor = target;
+  while (ancestor) {
+    if (ancestor.tagName === 'DETAILS') ancestor.open = true;
+    ancestor = ancestor.parentElement;
+  }
+  target.style.scrollMarginTop = '100px';
+  requestAnimationFrame(() => target.scrollIntoView({block:'start'}));
+}
+window.addEventListener('hashchange', revealLinkedTopic);
+revealLinkedTopic();

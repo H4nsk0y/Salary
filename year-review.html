@@ -59,6 +59,8 @@
     @keyframes line-in { from { transform:scaleX(0); } }
     @media (max-width:640px) { .scene { padding:88px 18px 74px; } .metrics { grid-template-columns:1fr; margin-top:28px; } .metric { min-height:130px; padding:20px; } .brand { font-size:16px; } }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; scroll-behavior:auto !important; transition:none !important; } .scene-inner { opacity:1; transform:none; } }
+    .story-button { margin-top:16px; padding:10px 20px; border:1px solid #c6a15b; border-radius:5px; background:#15191d; color:#dfc487; font:600 14px Inter,system-ui,sans-serif; cursor:pointer; }
+    .story-button:focus-visible { outline:2px solid #dfc487; outline-offset:3px; }
   </style>
   <link rel="stylesheet" href="./styles/page-loader.css?v=20261203-1" />
 </head>
@@ -79,6 +81,6 @@
   </main>
   <nav class="story-nav" aria-label="Переключение итогов"><button id="prevScene" type="button" aria-label="Предыдущий экран">↑</button><button id="nextScene" type="button" aria-label="Следующий экран">↓</button></nav>
   <div class="story-progress"><span id="storyProgress"></span></div>
-  <script type="module" src="./js/yearReview.js?v=20260924-1"></script>
+  <script type="module" src="./js/yearReview.js?v=20261221-1"></script>
 </body>
 </html>

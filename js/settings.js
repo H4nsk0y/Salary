@@ -121,9 +121,22 @@ function syncToggle() {
     egaisFileRemindersToggle.checked =
       canUseEgaisFileReminders && pendingSettings.egais_file_reminders_enabled === true;
   }
+  syncPendingSettings();
+}
+
+function syncPendingSettings() {
+  const bindings = { hide_money: hideMoneyToggle, auto_collapse_table_panels: autoCollapseTablePanelsToggle,
+    hide_calculator_nav: hideCalculatorNavToggle, egais_file_reminders_enabled: egaisFileRemindersToggle };
+  for (const [key, node] of Object.entries(bindings)) {
+    const changed = pendingSettings[key] !== currentSettings[key];
+    node?.closest('label')?.classList.toggle('has-unsaved-setting', changed);
+    if (node) node.dataset.unsaved = String(changed);
+  }
+  saveSettingsBtn.disabled = JSON.stringify(pendingSettings) === JSON.stringify(currentSettings);
 }
 
 function markDirty(text = "Есть несохранённые изменения") {
+  syncPendingSettings();
   setStatus(text, "neutral");
 }
 
@@ -220,7 +233,7 @@ async function loadSettings() {
 
   pendingSettings = cloneSettings(currentSettings);
   syncToggle();
-  saveSettingsBtn.disabled = false;
+  syncPendingSettings();
   resetSettingsBtn.disabled = false;
 
   if (profile?.hide_money === true && !hasMoneyPin(profile)) {
@@ -485,24 +498,25 @@ async function saveSettings() {
   resetSettingsBtn.disabled = true;
   setError(null);
 
+  const saving = cloneSettings(pendingSettings);
   try {
     const profilePatch = {
-      hide_money: pendingSettings.hide_money === true,
-      money_pin_hash: pendingSettings.money_pin_hash,
-      money_pin_salt: pendingSettings.money_pin_salt,
+      hide_money: saving.hide_money === true,
+      money_pin_hash: saving.money_pin_hash,
+      money_pin_salt: saving.money_pin_salt,
       auto_collapse_table_panels:
-        pendingSettings.auto_collapse_table_panels === true,
-      hide_calculator_nav: pendingSettings.hide_calculator_nav === true,
+        saving.auto_collapse_table_panels === true,
+      hide_calculator_nav: saving.hide_calculator_nav === true,
     };
 
     if (canUseEgaisFileReminders) {
       profilePatch.egais_file_reminders_enabled =
-        pendingSettings.egais_file_reminders_enabled === true;
+        saving.egais_file_reminders_enabled === true;
     }
 
     await updateMyProfileFields(profilePatch);
 
-    currentSettings = cloneSettings(pendingSettings);
+    currentSettings = saving;
     syncToggle();
     setStatus("Сохранено", "ok");
   } catch (e) {
@@ -510,7 +524,7 @@ async function saveSettings() {
     setStatus("Ошибка сохранения", "err");
     setError(e?.message || "Не удалось сохранить настройки.");
   } finally {
-    saveSettingsBtn.disabled = false;
+    syncPendingSettings();
     resetSettingsBtn.disabled = false;
   }
 }
@@ -542,7 +556,7 @@ async function resetSettings() {
     setError(error?.message || "Не удалось сбросить настройки. Попробуйте снова.");
   } finally {
     resetSettingsBtn.disabled = false;
-    saveSettingsBtn.disabled = false;
+    syncPendingSettings();
   }
 }
 

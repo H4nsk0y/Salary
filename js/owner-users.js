@@ -21,6 +21,8 @@ import { confirmDialog } from "./modal.js";
 import { setupOwnerUserControl } from "./ownerUserControl.js?v=20261215-1";
 import { setUiStatus } from "./uiStatus.js";
 import { safeAvatarUrl } from "./features/safeAvatarUrl.js";
+import { createEmployeeSearchIndex, employeeSearchWords, matchesEmployeeSearch } from './features/employeeSearch.js';
+import { POSITION_OPTIONS } from './features/employeeProfileOptions.js';
 
 document.body.classList.add("is-loaded");
 
@@ -231,25 +233,23 @@ function isProfileComplete(row) {
   return row?.profile_complete === true;
 }
 
-function getSearchBlob(row) {
-  return [
+const positionSearchLabels = new Map(POSITION_OPTIONS);
+const getSearchBlob = createEmployeeSearchIndex(row => [
     row?.user_id,
     row?.email,
     row?.display_name,
     row?.position,
+    positionSearchLabels.get(row?.position),
     row?.tab_number,
     row?.role,
     row?.department_key,
     row?.department_name,
     ...normalizeArray(row?.editor_department_names),
-  ]
-    .join(" ")
-    .toLowerCase();
-}
+  ]);
 
 function currentFilters() {
   return {
-    search: String(searchInput?.value || "").trim().toLowerCase(),
+    search: employeeSearchWords(searchInput?.value),
     department: String(departmentFilter?.value || ""),
     status: String(statusFilter?.value || "all"),
     sort: String(sortSelect?.value || "smart"),
@@ -260,7 +260,7 @@ function applyFilters() {
   const filters = currentFilters();
 
   filteredUsers = users.filter((row) => {
-    if (filters.search && !getSearchBlob(row).includes(filters.search)) return false;
+    if (!matchesEmployeeSearch(getSearchBlob(row), filters.search)) return false;
 
     if (filters.department === "__none" && row.department_key) return false;
     if (filters.department && filters.department !== "__none" && row.department_key !== filters.department) {
@@ -832,22 +832,28 @@ function createUserCard(row) {
   return card;
 }
 
+const userCards = new WeakMap();
 function renderUsers() {
   applyFilters();
   updateMetrics();
   updateFilterHint();
 
-  if (usersList) usersList.innerHTML = "";
-
   if (!filteredUsers.length) {
+    usersList?.replaceChildren();
     emptyState?.classList.remove("hidden");
     return;
   }
 
   emptyState?.classList.add("hidden");
-  const fragment = document.createDocumentFragment();
-  filteredUsers.forEach((row) => fragment.appendChild(createUserCard(row)));
-  usersList?.appendChild(fragment);
+  const wanted = new Set();
+  filteredUsers.forEach((row, index) => {
+    const busy = busyUserIds.has(row.user_id);
+    let cached = userCards.get(row);
+    if (!cached || cached.busy !== busy) { cached = {node:createUserCard(row),busy}; userCards.set(row,cached); }
+    wanted.add(cached.node);
+    if (usersList.children[index] !== cached.node) usersList.insertBefore(cached.node, usersList.children[index] ?? null);
+  });
+  for (const child of [...usersList.children]) if (!wanted.has(child)) child.remove();
 }
 
 async function copyText(value) {

@@ -13,6 +13,8 @@
 .budget-guide a { color: #e0c48c; text-underline-offset: 3px; }
 .guide-toc a { color: #aeb6bd; text-decoration: none; }
 .guide-toc a:hover { color: #e0c48c; }
+.guide-toc > summary { cursor:pointer; font:600 14px/1.5 Inter,system-ui,sans-serif; padding:8px 0 12px; color:#e0c48c; }
+.guide-toc > summary:focus-visible { outline:2px solid #c6a15b; outline-offset:3px; }
 .guide-content { min-width: 0; max-width: 790px; font-size: 15px; line-height: 1.8; }
 .guide-content > section { padding-bottom: 30px; margin-bottom: 30px; border-bottom: 1px solid #f1eee820; scroll-margin-top: 100px; }
 .budget-guide .guide-content h2 { font-size: 27px; line-height: 1.3; margin-bottom: 18px; overflow-wrap: anywhere; }
