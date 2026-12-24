@@ -66,7 +66,7 @@ test('each night portion uses its calendar month, salary snapshot, tax and holid
   const [shift] = buildMotivationShifts([november, december], { ...profile, tax_rate: 0 });
   const head = computeSalary({ oklad: 70000, normHours: 168, workedHours: 4, nightHours: 2, taxRate: 0 }).result.net;
   const tail = computeSalary({ oklad: 80000, normHours: 176, workedHours: 7, nightHours: 5, taxRate: 0 }).result.net;
-  close(shift.total, head + tail * 2);
+  close(shift.total, head + tail + 80000 / 176 * 7);
 });
 
 test('missing salary, night continuation, calendar and malformed hours do not invent money', () => {

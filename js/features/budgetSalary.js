@@ -1,7 +1,7 @@
 import { resolvePaymentDate } from "./paymentCalendar.js";
 import { getProductionCalendarMonth, shouldApplyProductionCalendar } from "../productionCalendar.js";
 import { kopecks, salaryMonths } from "./budgetModel.js";
-import { computeSalary, computePaymentSplit, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE } from "../calc.js";
+import { computeSalary, computePaymentSplit, normalizeTaxRate, computeHolidayExtraGross } from "../calc.js";
 import { getBaseDayHoursByProfile, normalizeNormSnapshot, normalizeLeaveTypeLegacy } from "./timesheetValues.js";
 import { calculateDatedPay, hasDatedPay, hydrateDatedPay } from './datedPay.js';
 const key = (year, month) => `${year}-${month}`;
@@ -9,8 +9,9 @@ const dateISO = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).p
 
 export function salaryAmount(payload, field, fallback) {
   const summary = payload?.paySummary;
+  const reprice = hasDatedPay(payload) || payload?.isHoliday?.some((holiday, i) => holiday && Number(payload.dayHours?.[i] || 0) + Number(payload.nightHours?.[i] || 0) > 0);
   const raw = (summary?.actual?.confirmedAt ? summary.actual[field] : null)
-    ?? (hasDatedPay(payload) ? fallback?.[field] : summary?.calculated?.[field] ?? summary?.[field] ?? fallback?.[field]);
+    ?? (reprice ? fallback?.[field] : summary?.calculated?.[field] ?? summary?.[field] ?? fallback?.[field]);
   if (!["number", "string"].includes(typeof raw) || !String(raw).trim()) return undefined;
   const amount = kopecks(raw);
   return Number.isSafeInteger(amount) && amount >= 0 ? amount : undefined;
@@ -46,7 +47,7 @@ export function calculateBudgetPayments(payload, profile = {}) {
   const taxRate = normalizeTaxRate(summary.taxRate ?? profile.tax_rate);
   const calculation = computeSalary({ oklad: effective, normHours: norm, workedHours: total(days) + total(nights), nightHours: total(nights), taxRate });
   if (!calculation.ok) return null;
-  const holidayExtra = effective / norm * ((1 + BONUS_RATE) * (holidayDay + holidayNight) + NIGHT_EXTRA_RATE * holidayNight);
+  const holidayExtra = computeHolidayExtraGross(effective / norm, holidayDay + holidayNight);
   return computePaymentSplit({ netTotal: calculation.result.net + holidayExtra * (1 - taxRate), effectiveOklad: effective,
     monthNorm: norm, firstHalfDayHours: total(days.slice(0, 15)), firstHalfNightHours: total(nights.slice(0, 15)), taxRate });
 }

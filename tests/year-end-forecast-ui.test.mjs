@@ -80,12 +80,15 @@ test("profile forecast shows February as -4, historical rates, qualified holiday
           await page.screenshot({ path: `C:/Users/Hanskoy/AppData/Local/Temp/alvisa-monthly-forecast-${width}.png` });
         }
         await page.getByRole("button", { name: "Закрыть", exact: true }).click();
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
           const january = window.fixture.rows[0].payload;
           january.dayHours[0] = 8;
           january.paySummary.calculated.holidayExtraGross = 5400;
-          january.paySummary.actual.net = 49500;
-          january.paySummary.actual.remaining = 29500;
+          const { computeSalary, computeHolidayExtraGross } = await import('/js/calc.js');
+          const auto = computeSalary({ oklad: 60000, normHours: 120, workedHours: 128, nightHours: 0, taxRate: .13 }).result.net
+            + computeHolidayExtraGross(60000 / 120, 8) * .87;
+          january.paySummary.actual.net = auto - 500;
+          january.paySummary.actual.remaining = auto - 500 - january.paySummary.actual.advance;
         });
         await page.locator("#refreshBtn").click();
         await page.getByRole("button", { name: "Прогноз выплаты", exact: true }).click();

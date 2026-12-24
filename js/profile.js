@@ -33,6 +33,7 @@ import {
   normalizeTaxRate,
   NIGHT_EXTRA_RATE,
   computeSalary,
+  computeHolidayExtraGross,
 } from "./calc.js";
 import { supabase } from "./supabaseClient.js";
 
@@ -1085,7 +1086,9 @@ function resolveMoneySummaryFromPayload(payload, profile) {
     return { net: dated?.net ?? 0, tax: dated?.tax ?? 0 };
   }
 
-  if (Number.isFinite(Number(calculated?.net)) || Number.isFinite(Number(calculated?.tax))) {
+  const holidayHours = getHolidayWorkedTotalsFromPayload(payload);
+  const repriceHolidays = holidayHours.hDay + holidayHours.hNight > 0;
+  if (!repriceHolidays && (Number.isFinite(Number(calculated?.net)) || Number.isFinite(Number(calculated?.tax)))) {
     return {
       net: Number.isFinite(Number(calculated?.net)) ? Number(calculated.net) : 0,
       tax: Number.isFinite(Number(calculated?.tax)) ? Number(calculated.tax) : 0,
@@ -1094,7 +1097,7 @@ function resolveMoneySummaryFromPayload(payload, profile) {
 
   const legacyNet = Number(payload?.paySummary?.net);
   const legacyTax = Number(payload?.paySummary?.tax);
-  if (Number.isFinite(legacyNet) || Number.isFinite(legacyTax)) {
+  if (!repriceHolidays && (Number.isFinite(legacyNet) || Number.isFinite(legacyTax))) {
     return {
       net: Number.isFinite(legacyNet) ? legacyNet : 0,
       tax: Number.isFinite(legacyTax) ? legacyTax : 0,
@@ -1147,11 +1150,7 @@ function resolveMoneySummaryFromPayload(payload, profile) {
   const holidayTotal = hDay + hNight;
 
   const baseHourRateGross = effectiveOklad / monthNorm;
-  const bonusPerHourGross = (effectiveOklad * BONUS_RATE) / monthNorm;
-
-  const holidayExtraGross =
-    (baseHourRateGross + bonusPerHourGross) * holidayTotal +
-    baseHourRateGross * NIGHT_EXTRA_RATE * hNight;
+  const holidayExtraGross = computeHolidayExtraGross(baseHourRateGross, holidayTotal);
 
   const holidayTax = holidayExtraGross * normalizeTaxRate(payload?.paySummary?.calculated?.taxRate);
   const holidayNet = holidayExtraGross - holidayTax;
@@ -1251,15 +1250,15 @@ function buildReserveMonthInput(row) {
     overtimeHourlyGross = standardHourlyGross + baseHourlyGross * NIGHT_EXTRA_RATE * nightShare;
 
     const storedHolidayExtraGross = calculatedRaw?.holidayExtraGross == null ? NaN : Number(calculatedRaw.holidayExtraGross);
-    const holidayExtraGross = Number.isFinite(storedHolidayExtraGross)
+    const holidayExtraGross = hasDatedPay(payload) && Number.isFinite(storedHolidayExtraGross)
       ? storedHolidayExtraGross
-      : standardHourlyGross * holidayHours + baseHourlyGross * NIGHT_EXTRA_RATE * hNight;
+      : computeHolidayExtraGross(baseHourlyGross, holidayHours);
     holidayExtraNet = Math.max(0, holidayExtraGross * (1 - rates.taxRate));
   }
 
   const actualNet = confirmedMonthNet(payload);
   const storedNet = calculatedRaw?.net == null ? NaN : Number(calculatedRaw.net);
-  const calculatedNet = Number.isFinite(storedNet) ? storedNet : rates.baseHourlyGross > 0
+  const calculatedNet = (hasDatedPay(payload) || holidayHours === 0) && Number.isFinite(storedNet) ? storedNet : rates.baseHourlyGross > 0
     ? rates.baseHourlyGross * (workedHours * (1 + BONUS_RATE) + workedNightHours * NIGHT_EXTRA_RATE) * (1 - rates.taxRate) + holidayExtraNet
     : null;
   const balance = computeMonthOvertimeSigned(payload);

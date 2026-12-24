@@ -30,11 +30,12 @@ test('night from Dec 20 to Dec 21 splits by calendar-date hours, not the day on 
   assert.equal(head.period.oklad, 40390); assert.equal(tail.period.oklad, 56000); close(r.tax, 0);
 });
 
-test('holiday x2 and absences use the applicable period; zero hours do not receive a whole monthly salary', () => {
+test('holiday tariff extra and absences use the applicable period without doubling the bonus', () => {
   const p = make(); p.isHoliday[20] = true; p.dayHours[20] = 11; p.dayHours[21] = 8; p.leaveType[21] = 'edu_paid';
   const r = calculateDatedPay(p, profile);
   const expected = computeSalary({ oklad: 56000, normHours: 176, workedHours: 11, nightHours: 0, taxRate: .13 }).result;
-  close(r.net, expected.net * 2); close(r.holidayExtraGross, expected.gross); assert.equal(r.workedHours, 11);
+  const extra = 56000 / 176 * 11;
+  close(r.net, expected.net + extra * .87); close(r.holidayExtraGross, extra); assert.equal(r.workedHours, 11);
   close(r.monthNorm - r.personalNorm, 8);
   const empty = calculateDatedPay(make(), profile); close(empty.net, 0); close(empty.advance, 0);
 });

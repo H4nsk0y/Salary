@@ -1,4 +1,4 @@
-import { computeSalary, normalizeTaxRate } from '../calc.js';
+import { computeSalary, normalizeTaxRate, computeHolidayExtraGross } from '../calc.js';
 import { getBaseDayHoursByProfile, normalizeNormSnapshot } from './timesheetValues.js';
 import { hasDatedPay, datedPayPortion } from './datedPay.js';
 
@@ -35,7 +35,7 @@ function portionNet(part, dayHours, nightHours, profile) {
   const { payload, year, month, index } = part;
   if (hasDatedPay(payload)) {
     const portion = datedPayPortion({ ...payload, year, month }, index, dayHours, nightHours, normalizeTaxRate(profile.tax_rate));
-    return portion ? portion.net * (portion.holiday ? 2 : 1) : null;
+    return portion ? portion.net + (portion.holiday ? portion.baseFact * (1 - normalizeTaxRate(profile.tax_rate)) : 0) : null;
   }
   const summary = payload.paySummary?.calculated ?? payload.paySummary ?? {};
   const snapshot = payload.moneySnapshot ?? {};
@@ -56,8 +56,8 @@ function portionNet(part, dayHours, nightHours, profile) {
   const result = computeSalary({ oklad, normHours, workedHours: dayHours + nightHours, nightHours,
     taxRate: normalizeTaxRate(profile.tax_rate) });
   if (!result.ok) return null;
-  // Holiday x2 uses precisely the same base, bonus and night extra as the personal table.
-  return result.result.net * (payload.isHoliday[index] ? 2 : 1);
+  const extra = payload.isHoliday[index] ? computeHolidayExtraGross(oklad / normHours, dayHours + nightHours) : 0;
+  return result.result.net + extra * (1 - normalizeTaxRate(profile.tax_rate));
 }
 
 export function buildMotivationShifts(rows, profile = {}) {

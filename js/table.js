@@ -1,5 +1,5 @@
 
-import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate } from "./calc.js?v=20261203-1";
+import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate, computeHolidayExtraGross } from "./calc.js?v=20261221-2";
 import { requireSession } from "./auth.js";
 import { beginPageTiming } from "./performanceTelemetry.js";
 import { paymentCountdown, moscowDay } from "./features/paymentTime.js";
@@ -2635,13 +2635,10 @@ function recalcAll() {
 
   const r = calc.result;
   const baseHourRateGross = effectiveOklad / monthNorm;
-  const bonusPerHourGross = (effectiveOklad * BONUS_RATE) / monthNorm;
   const { hDay, hNight } = holidayWorkedTotals();
   const holidayTotal = hDay + hNight;
 
-  const holidayExtraGross =
-    (baseHourRateGross + bonusPerHourGross) * holidayTotal +
-    baseHourRateGross * NIGHT_EXTRA_RATE * hNight;
+  const holidayExtraGross = computeHolidayExtraGross(baseHourRateGross, holidayTotal);
 
   const taxRate = normalizeTaxRate(moneyProfile?.tax_rate);
   const holidayTax = holidayExtraGross * taxRate;

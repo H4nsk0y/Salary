@@ -1,4 +1,4 @@
-import { computeSalary, parseNumber, TAX_RATE, NIGHT_EXTRA_RATE, BONUS_RATE, normalizeTaxRate } from "./calc.js";
+import { computeSalary, parseNumber, TAX_RATE, NIGHT_EXTRA_RATE, normalizeTaxRate, computeHolidayExtraGross as holidayTariffExtra } from "./calc.js";
 
 document.body.classList.add("is-loaded");
 
@@ -42,8 +42,6 @@ const prefersReducedMotion =
   window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
 const HOLIDAY_SHIFT_HOURS = 11;
-const HOLIDAY_NIGHT_HOURS_PER_SHIFT = 7;
-const HOLIDAY_MULTIPLIER = 2;
 
 let profileRole = "user";
 let profileOklad = null;
@@ -238,20 +236,8 @@ function renderEmpty() {
   if (els.summary) els.summary.textContent = "";
 }
 
-function computeHolidayExtraGross(oklad, normHours, holidayShifts, holidayNightShifts) {
-  const dayShifts = Math.max(0, holidayShifts - holidayNightShifts);
-  const nightShifts = Math.max(0, holidayNightShifts);
-
-  const baseHourRateGross = oklad / normHours;
-  const hourlyWithBonusGross = (oklad * (1 + BONUS_RATE)) / normHours;
-
-  const dayShiftGross = hourlyWithBonusGross * HOLIDAY_SHIFT_HOURS;
-  const nightShiftGross =
-    hourlyWithBonusGross * HOLIDAY_SHIFT_HOURS +
-    baseHourRateGross * NIGHT_EXTRA_RATE * HOLIDAY_NIGHT_HOURS_PER_SHIFT;
-
-  const baseGross = dayShiftGross * dayShifts + nightShiftGross * nightShifts;
-  return baseGross * (HOLIDAY_MULTIPLIER - 1);
+function computeHolidayExtraGross(oklad, normHours, holidayShifts) {
+  return holidayTariffExtra(oklad / normHours, holidayShifts * HOLIDAY_SHIFT_HOURS);
 }
 
 function computeAdvanceApproxNet(oklad, normHours, firstHalfHours, firstHalfNightHours, taxRate = TAX_RATE) {
@@ -293,8 +279,7 @@ function render() {
       ? computeHolidayExtraGross(
           parsed.input.oklad,
           parsed.input.normHours,
-          parsed.input.holidayShifts,
-          parsed.input.holidayNightShifts
+          parsed.input.holidayShifts
         )
       : 0;
 

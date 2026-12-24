@@ -5,6 +5,12 @@ export const BONUS_RATE = 0.35;
 export const TAX_RATE = 0.13;
 export const NIGHT_EXTRA_RATE = 0.4;
 
+// Regular pay already includes the bonus and night premium for holiday hours.
+export function computeHolidayExtraGross(baseHourlyGross, holidayHours) {
+  if (![baseHourlyGross, holidayHours].every(value => Number.isFinite(value) && value >= 0)) return 0;
+  return baseHourlyGross * holidayHours;
+}
+
 export function normalizeTaxRate(value) {
   if (value == null || value === "") return TAX_RATE;
   const rate = Number(value);

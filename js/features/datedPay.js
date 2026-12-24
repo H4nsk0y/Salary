@@ -1,4 +1,4 @@
-import { computeSalary, computePaymentSplit, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE } from '../calc.js';
+import { computeSalary, computePaymentSplit, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE, computeHolidayExtraGross } from '../calc.js';
 import { getBaseDayHoursByProfile, normalizeLeaveTypeLegacy } from './timesheetValues.js';
 import { getProductionCalendarMonth } from '../productionCalendar.js';
 
@@ -77,18 +77,18 @@ export function calculateDatedPay(payload, profile = {}) {
       if (calendarFor(payload, period).isHoliday?.[i]) { holidayDay += d; holidayNight += n; }
     }
     const calc = computeSalary({ oklad: effective, normHours: norm, workedHours: day + night, nightHours: night, taxRate });
-    const holiday = computeSalary({ oklad: effective, normHours: norm, workedHours: holidayDay + holidayNight, nightHours: holidayNight, taxRate });
-    if (!calc.ok || !holiday.ok) return null;
-    const r = calc.result, h = holiday.result;
-    const split = computePaymentSplit({ netTotal: r.net + h.net, effectiveOklad: effective, monthNorm: norm,
+    if (!calc.ok) return null;
+    const r = calc.result, holidayGross = computeHolidayExtraGross(effective / norm, holidayDay + holidayNight);
+    const holidayTax = holidayGross * taxRate, holidayNet = holidayGross - holidayTax;
+    const split = computePaymentSplit({ netTotal: r.net + holidayNet, effectiveOklad: effective, monthNorm: norm,
       firstHalfDayHours: firstDay, firstHalfNightHours: firstNight, taxRate });
-    result.net += r.net + h.net; result.tax += r.tax + h.tax; result.gross += r.gross + h.gross;
+    result.net += r.net + holidayNet; result.tax += r.tax + holidayTax; result.gross += r.gross + holidayGross;
     result.advance += split.advance; result.baseFactGross += r.baseFact; result.bonusGross += r.bonus;
-    result.nightExtraGross += r.nightExtra; result.holidayExtraGross += h.gross;
+    result.nightExtraGross += r.nightExtra; result.holidayExtraGross += holidayGross;
     result.workedDayHours += day; result.workedNightHours += night; result.workedHours += day + night;
     weightedRate += effective / norm * (day + night);
     result.payPeriods.push({ from: period.from, through: period.through, oklad: Number(period.oklad), hazardRate: Number(period.hazardRate),
-      workedHours: day + night, monthNorm: norm, hourRateNet: r.hourRate, net: r.net + h.net });
+      workedHours: day + night, monthNorm: norm, hourRateNet: r.hourRate, net: r.net + holidayNet });
   }
   // Reject gaps/overlaps rather than silently pricing hours with the current profile.
   for (let i = 0; i < length; i++) {
