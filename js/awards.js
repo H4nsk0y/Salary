@@ -137,6 +137,24 @@ for(const tab of document.querySelectorAll('[data-kind]')){tab.addEventListener(
   if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const tabs=[...document.querySelectorAll('[data-kind]')],index=tabs.indexOf(tab);selectTab(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);}
 });}
 async function init(){try{await requireSession();}catch{location.href=`login.html?next=${demoMode?'awards-lab.html':'awards.html'}`;return;}
+  if(!demoMode){
+    const profile=await getMyProfile();
+    const propose=el('button','awards-button awards-propose','Предложить кандидата');propose.type='button';
+    $('awardsCandidates').before(propose);
+    let proposalsOpening=false;
+    async function openProposals(owner=false){
+      if(proposalsOpening)return;proposalsOpening=true;
+      try {const {openAwardProposals}=await import('./features/awardProposals.js');await openAwardProposals({owner,userId:profile?.user_id,onApproved:load});}
+      catch {error('Не удалось открыть предложения. Попробуйте ещё раз.');}
+      finally{proposalsOpening=false;}
+    }
+    propose.addEventListener('click',()=>void openProposals());
+    if(profile?.role==='owner'){
+      const review=el('button','awards-button','Предложения кандидатов');review.type='button';
+      const actions=el('div','awards-heading-actions');actions.append($('awardsRefresh'),review);document.querySelector('.awards-heading').append(actions);review.addEventListener('click',()=>void openProposals(true));
+      if(new URL(location.href).searchParams.get('proposals')==='1')void openProposals(true);
+    }
+  }
   if(demoMode){const profile=await getMyProfile();if(profile?.role!=='owner'){location.href='awards.html';return;}
     const {createAwardsDemo}=await import('./features/awardsDemo.js');let saved=null;try{saved=JSON.parse(localStorage.getItem('alvisa.awards.demo.v1'));}catch{}
     demo=createAwardsDemo(saved);

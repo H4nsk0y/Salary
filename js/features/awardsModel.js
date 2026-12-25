@@ -20,7 +20,11 @@ export function awardError(error) {
   const messages={AWARD_MEMBERSHIP_REQUIRED:'Сначала необходимо быть добавленным в отдел.',AWARD_REASON_REQUIRED:'Обоснование должно содержать от 30 до 2000 символов.',
     MONTH_VOTE_LOCKED:'В этом месяце вы уже меняли голос. Больше изменить его нельзя.',YEAR_VOTE_LOCKED:'Годовой голос уже принят и не может быть изменён.',
     SELF_VOTE_DENIED:'Нельзя голосовать за себя.',SAME_NOMINEE:'Вы уже проголосовали за этого сотрудника.',NOMINEE_NOT_FOUND:'Сотрудник больше недоступен. Обновите список.',
+    AWARD_PROPOSAL_NAME_REQUIRED:'Укажите фамилию и имя сотрудника: от 5 до 200 символов.',AWARD_DEPARTMENT_REQUIRED:'Выберите отдел сотрудника.',
+    AWARD_CANDIDATE_EXISTS:'Этот сотрудник уже есть в списке кандидатов. Найдите его по ФИО.',AWARD_PROPOSAL_LIMIT:'На проверке уже пять ваших предложений или достигнут суточный лимит. Дождитесь рассмотрения.',
+    AWARD_PROPOSAL_NOT_FOUND:'Предложение больше не найдено. Обновите список.',AWARD_PROPOSAL_REVIEWED:'Предложение уже рассмотрено с другим решением. Откройте список заново.',OWNER_REQUIRED:'Рассматривать предложения может только овнер.',
     AWARD_PERIOD_CHANGED:'Период голосования изменился. Обновите страницу перед отправкой.',AWARD_CLOSED:'Голосование завершено.',AWARD_NOT_CLOSED:'Голосование ещё не завершено.',AWARD_RESULT_EXPIRED:'Этот результат уже перенесён в краткую историю. Откройте последние итоги.',NO_SESSION:'Сеанс закончился. Войдите заново.'};
+  if (/PGRST202|function.*staff_awards_propo|function.*staff_award_proposal/i.test(raw)) return 'Предложения кандидатов ещё не подключены. Необходимо выполнить SQL 100_award_candidate_proposals.sql.';
   if (/PGRST202|function.*staff_awards/i.test(raw)) return 'Для голосования необходимо выполнить SQL 092, 093 и 094_award_deadlines_and_retention.sql.';
   return Object.entries(messages).find(([key])=>raw.includes(key))?.[1] ?? 'Не удалось сохранить голос. Проверьте соединение и повторите. Выбранный сотрудник и текст сохранены на экране.';
 }

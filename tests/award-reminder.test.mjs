@@ -23,6 +23,8 @@ test('once-a-day key follows Moscow midnight and copy links directly to the pend
   assert.equal(awardReminderCopy(['year']).href,'awards.html?tab=year');
   assert.match(awardReminderCopy(['month','year']).message,/сотрудника месяца и сотрудника года/);
   assert.doesNotMatch(awardReminderCopy(['year']).message,/месяца/);
+  assert.match(awardReminderCopy(['month']).note,/победителя выберут без вашего участия/);
+  assert.doesNotMatch(awardReminderCopy(['month']).note,/случайн|рандом/);
 });
 test('common navigation loads the reminder lazily without making the initial profile load depend on voting',async()=>{
   const nav=await readFile(new URL('../js/nav.js',import.meta.url),'utf8'),awards=await readFile(new URL('../js/awards.js',import.meta.url),'utf8');

@@ -34,6 +34,7 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(scriptBytes("js/features/ownerEmployeeTransfer.js") <= 10_000, "transfer UI exceeded 10 KB");
   // Voting and the optional ceremony are loaded only on their own pages.
   assert.ok(scriptBytes('js/awards.js') <= 17_000, 'awards page exceeded 17 KB');
+  assert.ok(scriptBytes('js/features/awardProposals.js') <= 14_000, 'lazy candidate moderation exceeded 14 KB');
   assert.ok(scriptBytes('js/features/personalYearStats.js') + scriptBytes('js/features/personalYearReview.js') <= 22_000, 'lazy personal review exceeded 22 KB');
   assert.ok(scriptBytes('js/features/awardReveal.js') <= 12_000, 'award ceremonies exceeded 12 KB');
   assert.ok(scriptBytes('js/features/monthlyAwardMessages.js') <= 2_000, 'monthly messages exceeded 2 KB');
@@ -47,7 +48,8 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(bytes('vendor/exceljs/exceljs-4.4.0.min.js')<=1_000_000,'optional pinned Excel browser bundle exceeded 1 MB');
   // Follow-up screens: local picker, shared yearly preparation, draft/conflict handling and diagnostics.
   // These modules are page-specific, not additional code on every first load.
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000 + 40_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  // Candidate proposals are an optional dialog loaded only after an explicit click.
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000 + 40_000 + 14_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {
