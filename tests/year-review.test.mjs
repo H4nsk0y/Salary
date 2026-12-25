@@ -35,14 +35,12 @@ test("year review calculates shifts, split nights, absences and payments", () =>
   assert.equal(summary.busiestMonth.name, "Январь");
 });
 
-test("home exposes animated review only through authenticated dashboard logic", async () => {
+test("home omits the duplicate yearly review button and preserves the standalone review", async () => {
   const [home, dashboard, page] = await Promise.all([
     read("index.html"), read("js/homeDashboard.js"), read("year-review.html"),
   ]);
-  assert.match(home, /id="yearReviewLink"[^>]*hidden/);
-  assert.match(home, /Мой рабочий год/);
-  assert.match(home, /year-review-pulse/);
-  assert.match(dashboard, /const session = await getSession\(\);[\s\S]*if \(!session\) return;[\s\S]*getYearReviewAvailability/);
+  assert.doesNotMatch(home, /yearReviewLink|year-review-button|year-review-pulse/);
+  assert.doesNotMatch(dashboard, /showYearReview|getYearReviewAvailability|import\("\.\/auth\.js"\)/);
   assert.match(page, /class="scene"/);
   assert.match(page, /id="storyProgress"/);
 });
