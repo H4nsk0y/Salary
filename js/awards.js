@@ -60,8 +60,7 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
   if(!r){root.append(el('h2','', 'Итоги'),el('p','',demoMode?'Завершите тестовое голосование для объявления победителя.':'Итоги пока не опубликованы.'));return;}
   root.append(el('h2','',`Итоги · ${awardPeriodLabel(r.kind,r.period_start)}`));
   if(!r.winners?.length){root.append(el('p','','В этом периоде не было голосов. Победитель не выбран.'));return;}
-  if(r.kind==='year'&&openedResults.has(`${r.kind}:${r.period_start}`))root.append(el('p','',`${r.winners.length>1?'Победители':'Победитель'}: ${r.winners.map(p=>p.display_name).join(', ')}`));
-  else if(r.kind==='year')root.append(el('p','','Голосование завершено. Команда сделала свой выбор.'));
+  if(r.kind==='year')root.append(el('p','',openedResults.has(`${r.kind}:${r.period_start}`)?`${r.winners.length>1?'Победители':'Победитель'}: ${r.winners.map(p=>p.display_name).join(', ')}`:'Голосование завершено. Команда сделала свой выбор.'));
   root.append(el('p','',`Принято голосов: ${r.total_votes}.`));
   const reveal=el('button','awards-button awards-primary',r.kind==='month'?'Экран поздравления':'Объявление победителя');reveal.type='button';
   reveal.addEventListener('click',async()=>{reveal.disabled=true;
