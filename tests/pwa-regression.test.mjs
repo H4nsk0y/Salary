@@ -38,7 +38,7 @@ test("offline retry works without inline JavaScript", () => {
 });
 
 test("common navigation registers PWA support", () => {
-  assert.match(read("js/nav.js"), /import "\.\/pwa\.js"/);
+  assert.match(read("js/nav.js"), /import \{ getPwaState \} from "\.\/pwa\.js"/);
   assert.match(read("login.html"), /src="\.\/js\/pwa\.js"/);
   assert.match(read("js/pwa.js"), /beforeinstallprompt/);
   assert.match(read("js/pwa.js"), /appinstalled/);

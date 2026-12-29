@@ -6,7 +6,7 @@ import {
   normalizeInternalNextUrl,
 } from "./profileCompletion.js";
 import { createSiteSearchWidget } from "./siteSearch.js";
-import "./pwa.js";
+import { getPwaState } from "./pwa.js";
 import "./backgroundMusic.js";
 import "./scrollbar.js?v=20260913-2";
 import "./footer.js?v=20261217-1";
@@ -34,12 +34,15 @@ function injectNavStyles() {
   const style = document.createElement("style");
   style.id = NAV_STYLE_ID;
   style.textContent = `
+    /* Home Screen iPhone apps can blur controls just below the reported safe area. */
+    html[data-iphone-home-screen] { --app-iphone-top-gap: 20px; }
+
     .app-top-safe-area-cover {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: env(safe-area-inset-top, 0px);
+      height: calc(env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px));
       pointer-events: none;
       z-index: 49;
       background: rgba(2, 6, 23, 0.96);
@@ -49,15 +52,15 @@ function injectNavStyles() {
 
     .app-top-header {
       top: 0;
-      padding-top: env(safe-area-inset-top, 0px);
+      padding-top: calc(env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px));
     }
 
     .pt-safe {
-      padding-top: calc(7rem + env(safe-area-inset-top, 0px)) !important;
+      padding-top: calc(7rem + env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px)) !important;
     }
 
     .app-header-offset {
-      padding-top: calc(6rem + env(safe-area-inset-top, 0px)) !important;
+      padding-top: calc(6rem + env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px)) !important;
     }
 
     .app-top-header .nav-link {
@@ -391,18 +394,18 @@ function injectNavStyles() {
 
       .app-top-header .app-notification-panel {
         position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 72px);
+        top: calc(env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px) + 72px);
         left: 10px;
         right: 10px;
         width: auto;
         max-height: calc(100vh - 84px);
-        max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
         border-radius: 22px;
       }
 
       .app-top-header .app-notification-list {
         max-height: calc(100vh - 158px);
-        max-height: calc(100dvh - 166px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 166px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
         overscroll-behavior: contain;
       }
 
@@ -435,7 +438,7 @@ function injectNavStyles() {
         left: 12px;
         right: 12px;
         max-height: calc(100vh - 96px);
-        max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
         overflow-y: auto;
         border-radius: 26px;
         padding: 12px;
@@ -464,11 +467,11 @@ function injectNavStyles() {
 
     @media (min-width: 768px) {
       .pt-safe {
-        padding-top: calc(6rem + env(safe-area-inset-top, 0px)) !important;
+        padding-top: calc(6rem + env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px)) !important;
       }
 
       .app-header-offset {
-        padding-top: calc(7rem + env(safe-area-inset-top, 0px)) !important;
+        padding-top: calc(7rem + env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px)) !important;
       }
     }
 
@@ -806,7 +809,7 @@ function injectNavStyles() {
         top: calc(100% + 8px);
         left: 12px;
         right: 12px;
-        max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
         overflow-y: auto;
         padding: 10px;
       }
@@ -818,15 +821,15 @@ function injectNavStyles() {
 
       .app-top-header .app-notification-panel {
         position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 72px);
+        top: calc(env(safe-area-inset-top, 0px) + var(--app-iphone-top-gap, 0px) + 72px);
         left: 10px;
         right: 10px;
         width: auto;
-        max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
       }
 
       .app-top-header .app-notification-list {
-        max-height: calc(100dvh - 158px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 158px - env(safe-area-inset-top, 0px) - var(--app-iphone-top-gap, 0px) - env(safe-area-inset-bottom, 0px));
       }
     }
 
@@ -1184,6 +1187,9 @@ function initCommonNav() {
   const mount = document.querySelector("[data-app-header]");
   if (!mount) return;
 
+  const pwa = getPwaState();
+  document.documentElement.toggleAttribute("data-iphone-home-screen",
+    /iPhone/i.test(navigator.userAgent || "") && pwa.installed && !pwa.native);
   injectNavStyles();
   const header = renderHeader(mount);
   const profileLoadToken = beginPageDataRequest({

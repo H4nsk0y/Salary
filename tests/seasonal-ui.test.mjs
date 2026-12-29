@@ -9,12 +9,18 @@ test("seasonal controls and stable owner navigation", {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   const base = process.env.BUDGET_BASE_URL;
   const contexts = [];
-  async function open({ date = "2026-12-25T12:00:00+03:00", role = "owner", mode = "auto", width = 1440, reducedMotion = "no-preference", path = "/__seasonal-fixture.html", huntFixture = false, timed = false } = {}) {
-    const context = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion, serviceWorkers: "block" });
+  async function open({ date = "2026-12-25T12:00:00+03:00", role = "owner", mode = "auto", width = 1440, reducedMotion = "no-preference", path = "/__seasonal-fixture.html", huntFixture = false, timed = false, userAgent, standalone = false, standaloneMedia = false, native = false } = {}) {
+    const context = await browser.newContext({ viewport: { width, height: 850 }, reducedMotion, serviceWorkers: "block", ...(userAgent ? { userAgent } : {}) });
     contexts.push(context);
     const requests = [];
-    await context.addInitScript(({ role, huntFixture, hunt }) => {
+    await context.addInitScript(({ role, huntFixture, hunt, standalone, standaloneMedia, native }) => {
       window.__role = role;
+      Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true });
+      if (standaloneMedia) {
+        const original = window.matchMedia.bind(window);
+        window.matchMedia = query => query === '(display-mode: standalone)' ? { matches: true } : original(query);
+      }
+      if (native) window.Capacitor = { isNativePlatform: () => true };
       window.__players = [];
       if (huntFixture && !localStorage.getItem(hunt.key)) localStorage.setItem(hunt.key, JSON.stringify(hunt.state));
       window.Audio = class extends EventTarget {
@@ -22,7 +28,7 @@ test("seasonal controls and stable owner navigation", {
         async play() { this.paused = false; this.dispatchEvent(new Event("loadedmetadata")); this.dispatchEvent(new Event("play")); }
         pause() { this.paused = true; this.dispatchEvent(new Event("pause")); }
       };
-    }, { role, huntFixture, hunt: { key: `alvisa.festive2026.hunt.${hashFestiveIdentity("test")}`, state: createHuntState(12345, HUNT_PAGES, "index.html") } });
+    }, { role, huntFixture, standalone, standaloneMedia, native, hunt: { key: `alvisa.festive2026.hunt.${hashFestiveIdentity("test")}`, state: createHuntState(12345, HUNT_PAGES, "index.html") } });
     await context.route("**/*", async route => {
       const url = new URL(route.request().url());
       requests.push(url.pathname);
@@ -47,6 +53,39 @@ test("seasonal controls and stable owner navigation", {
     return { page, requests, errors };
   }
   try {
+    await t.test('extra top clearance applies only to iPhone Home Screen apps', async () => {
+      const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+      for (const fixture of [
+        { userAgent: iphone, standalone: true, extra: 20 },
+        { userAgent: iphone, standaloneMedia: true, extra: 20 },
+        { userAgent: iphone, extra: 0 },
+        { userAgent: 'Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X)', standalone: true, extra: 0 },
+        { userAgent: 'Mozilla/5.0 (Linux; Android 15)', standalone: true, extra: 0 },
+        { userAgent: iphone, standalone: true, native: true, extra: 0 },
+        { extra: 0 },
+      ]) {
+        const { page, errors } = await open({ date: '2027-02-01T12:00:00+03:00', width: 390, ...fixture });
+        assert.equal(await page.locator('html').getAttribute('data-iphone-home-screen'), fixture.extra ? '' : null);
+        // Desktop emulation cannot supply a hardware safe area; simulate its CSS value explicitly.
+        await page.evaluate(() => {
+          const style = document.getElementById('alvisa-common-nav-style');
+          style.textContent = style.textContent.replaceAll('env(safe-area-inset-top, 0px)', '47px');
+          document.querySelector('main').classList.add('app-header-offset');
+        });
+        const padding = await page.locator('.app-top-header').evaluate(node => parseFloat(getComputedStyle(node).paddingTop));
+        assert.equal(padding, 47 + fixture.extra);
+        assert.equal(await page.locator('main').evaluate(node => parseFloat(getComputedStyle(node).paddingTop)), 96 + 47 + fixture.extra);
+        const menu = page.locator('.app-menu-button');
+        await menu.click();
+        const header = await page.locator('.app-top-header').boundingBox();
+        const popup = await page.locator('.app-mobile-menu').boundingBox();
+        assert.ok(popup.y >= header.y + header.height);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (fixture.extra && process.env.SEASONAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SEASONAL_SCREENSHOT_DIR}/iphone-home-screen-header.png` });
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    });
     await t.test("home plaque keeps its snow cap and the responsive header logo stays uncluttered", async () => {
       for (const width of [1920, 1440, 390, 320]) {
         const { page, errors } = await open({
