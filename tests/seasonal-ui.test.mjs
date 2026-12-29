@@ -47,16 +47,26 @@ test("seasonal controls and stable owner navigation", {
     return { page, requests, errors };
   }
   try {
-    await t.test("both plaques have a snow cap even when the shared stylesheet has no home cap", async () => {
-      for (const width of [1440, 390, 320]) {
+    await t.test("home plaque keeps its snow cap and the responsive header logo stays uncluttered", async () => {
+      for (const width of [1920, 1440, 390, 320]) {
         const { page, errors } = await open({
           date: "2027-01-09T23:59:55+03:00", timed: true, width,
           path: "/index.html", reducedMotion: "reduce",
         });
         const heading = page.getByRole("heading", { name: "ALVISA SALARY", exact: true });
         const home = page.getByRole("link", { name: "ALVISA SALARY — главная", exact: true });
-        const marks = page.locator('.app-top-header a[data-nav-key="home"] > span, .home-hero .brand-title');
-        assert.equal(await marks.count(), 2);
+        const marks = page.locator('.home-hero .brand-title');
+        assert.equal(await marks.count(), 1);
+        await page.waitForFunction(() => document.querySelector('.app-brand-mark')?.naturalWidth > 0);
+        assert.equal(await page.locator('.app-brand-wordmark').isVisible(), width > 1120);
+        assert.equal(await home.evaluate(node => getComputedStyle(node.querySelector('.app-brand'), '::before').content), 'none');
+        const logo = await home.boundingBox();
+        assert.ok(logo.x >= 0 && logo.x + logo.width <= width);
+        assert.equal(await page.locator('.app-brand-mark').evaluate(node => node.getBoundingClientRect().width), 44);
+        if (width > 1120) {
+          assert.equal(await page.locator('.app-brand-wordmark').evaluate(node => getComputedStyle(node).fontSize), '16px');
+          assert.equal(await page.locator('.app-top-header').evaluate(node => node.getBoundingClientRect().height), 71);
+        }
         await page.waitForFunction(() => getComputedStyle(document.querySelector(".home-hero .brand-title"), "::before").backgroundImage.includes("data:image/svg+xml"));
         await page.evaluate(() => document.fonts.ready);
         const geometry = await marks.evaluateAll(elements => elements.map(element => {
@@ -80,7 +90,7 @@ test("seasonal controls and stable owner navigation", {
             getComputedStyle(text, "::before").content === "none";
         }), "the cap straddles the red block's top edge without covering the text");
         await home.click({ trial: true });
-        assert.match((await heading.textContent()).trim(), /^ALVISA SALARY$/);
+        assert.equal((await heading.textContent()).trim(), 'ALVISA SALARY');
         if (process.env.SEASONAL_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SEASONAL_SCREENSHOT_DIR}/snow-caps-${width}.png` });
         await page.clock.runFor(6000);
         assert.ok(await marks.evaluateAll(elements => elements.every(element =>

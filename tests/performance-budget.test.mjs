@@ -35,6 +35,7 @@ test("static application stays inside conservative size budgets", () => {
   // Voting and the optional ceremony are loaded only on their own pages.
   assert.ok(scriptBytes('js/awards.js') <= 17_000, 'awards page exceeded 17 KB');
   assert.ok(scriptBytes('js/features/awardProposals.js') <= 14_000, 'lazy candidate moderation exceeded 14 KB');
+  assert.ok(scriptBytes('js/features/installOnboarding.js') + scriptBytes('js/features/installOnboardingModel.js') <= 12_000, 'optional install onboarding exceeded 12 KB');
   assert.ok(scriptBytes('js/features/personalYearStats.js') + scriptBytes('js/features/personalYearReview.js') <= 22_000, 'lazy personal review exceeded 22 KB');
   assert.ok(scriptBytes('js/features/awardReveal.js') <= 12_000, 'award ceremonies exceeded 12 KB');
   assert.ok(scriptBytes('js/features/monthlyAwardMessages.js') <= 2_000, 'monthly messages exceeded 2 KB');

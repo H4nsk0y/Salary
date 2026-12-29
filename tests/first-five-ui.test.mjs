@@ -10,7 +10,7 @@ const stripped=async name=>(await readFile(new URL('../'+name,import.meta.url),'
 test('home selects one responsive image, keeps title geometry after fonts load and has no mobile overflow',{skip},async()=>{
   const {chromium}=await import(process.env.PLAYWRIGHT_MODULE),browser=await chromium.launch({executablePath:chrome,headless:true});
   try{
-    for(const width of [1440,390,320]){
+    for(const width of [1920,1440,1279,390,320]){
       const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),requests=[];
       await context.route('**/*',async r=>{const url=new URL(r.request().url());if(url.origin!==new URL(process.env.BUDGET_BASE_URL).origin)return r.abort();
         if(url.pathname==='/index.html')return r.fulfill({contentType:'text/html',body:await stripped('index.html')});return r.continue();});
@@ -18,6 +18,18 @@ test('home selects one responsive image, keeps title geometry after fonts load a
       await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(1500);
       const first=await page.locator('#homeTitle').boundingBox();await page.waitForTimeout(200);const last=await page.locator('#homeTitle').boundingBox();
       assert.ok(Math.abs(first.height-last.height)<1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      assert.equal(await page.locator('#homeTitle').textContent(),'ALVISA SALARY');
+      const edge=await page.locator('.hero-image-motion').evaluate(node=>{
+        const style=getComputedStyle(node,'::after');
+        return {content:style.content,filter:style.filter,mask:style.maskImage,pointer:style.pointerEvents};
+      });
+      if(width>=1280){
+        assert.equal(edge.content,'""');
+        assert.match(edge.filter,/blur\(6px\)/);
+        assert.match(edge.mask,/24%.*76%/);
+        assert.equal(edge.pointer,'none');
+        assert.ok(Math.abs((await page.locator('.hero-image-motion').boundingBox()).width-width)<1);
+      }else assert.equal(edge.content,'none');
       const photos=requests.filter(u=>/alvisa-home-production.*webp/.test(u));assert.equal(photos.length,1);
       assert.equal(photos[0].includes('-mobile'),width<=640);
       const out=join(tmpdir(),'alvisa-first-five');await mkdir(out,{recursive:true});await page.screenshot({path:join(out,`home-${width}.png`)});

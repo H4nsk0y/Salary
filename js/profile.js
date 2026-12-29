@@ -2,6 +2,7 @@
 // FILE: /profile.js
 // =========================
 import { requireSession, signOut } from "./auth.js";
+import { profileJustCompleted } from './features/installOnboardingModel.js';
 import { readableClientError } from "./clientErrorInsights.js";
 import { hasDatedPay, hydrateDatedPay, calculateDatedPay } from './features/datedPay.js';
 import {
@@ -2425,6 +2426,7 @@ async function saveProfile() {
   const needsHistoryRefresh = positionChanged || gender !== (currentProfile?.gender ?? '') || branch !== (currentProfile?.branch ?? '') ||
     weeklyHours !== normalizeWeeklyHours(currentProfile?.weekly_hours) || employmentDate !== (currentProfile?.employment_date ?? null) ||
     oklad !== Number(currentProfile?.oklad) || taxPercent / 100 !== normalizeTaxRate(currentProfile?.tax_rate);
+  const previousProfile = { ...currentProfile };
   try {
     await updateMyProfile({
       displayName: displayName || null,
@@ -2441,6 +2443,14 @@ async function saveProfile() {
 
     await refreshProfile();
     if (needsHistoryRefresh) await refreshTimesheets();
+
+    if (profileJustCompleted(previousProfile, currentProfile)) {
+      setStatus("Профиль заполнен", "ok");
+      try {
+        const { offerInstallAfterProfile } = await import('./features/installOnboarding.js');
+        if (await offerInstallAfterProfile(currentProfile) === 'aborted') return;
+      } catch { /* Optional installation must not turn a saved profile into an error. */ }
+    }
 
     if (mustCompleteProfile) {
       if (isProfileCompleteForTimesheet(currentProfile)) {

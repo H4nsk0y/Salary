@@ -1,0 +1,17 @@
+.install-onboarding { width:min(440px,calc(100% - 28px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid #404548; border-radius:8px; background:#15191d; color:#f1eee8; overflow:auto; color-scheme:dark; }
+.install-onboarding::backdrop { background:#000b; backdrop-filter:blur(4px); }
+.install-onboarding-content { padding:24px; }
+.install-onboarding-icon { display:block; object-fit:contain; margin-bottom:18px; border-radius:8px; }
+.install-onboarding h2 { margin:0; font:400 27px/1.3 Anticva,Georgia,serif; overflow-wrap:anywhere; letter-spacing:0; }
+.install-onboarding p,.install-onboarding-help { font:14px/1.6 Inter,system-ui,sans-serif; color:#b3b9bd; }
+.install-onboarding-help { padding-left:20px; margin:16px 0; }
+.install-onboarding-help li+li { margin-top:10px; }
+.install-onboarding-status:empty { display:none; }
+.install-onboarding-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; margin-top:22px; }
+.install-onboarding-actions button { min-height:44px; padding:10px 16px; border:1px solid #404548; border-radius:6px; font:600 13px/1.4 Inter,system-ui,sans-serif; cursor:pointer; }
+.install-onboarding-primary { background:#731635; border-color:#963154!important; color:#fff; }
+.install-onboarding-secondary { background:#111519; color:#c5c8ca; }
+.install-onboarding button:disabled { opacity:.55; cursor:wait; }
+.install-onboarding button:focus-visible { outline:2px solid #c6a15b; outline-offset:3px; }
+.install-onboarding [hidden] { display:none!important; }
+@media(max-width:360px) { .install-onboarding-content { padding:18px; } .install-onboarding h2 { font-size:24px; } }

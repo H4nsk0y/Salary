@@ -121,6 +121,21 @@
       animation: heroSettle 1400ms cubic-bezier(.2, .75, .2, 1) forwards;
     }
 
+    @media (min-width: 1280px) {
+      @supports (mask-image: linear-gradient(#000, transparent)) {
+        .hero-image-motion::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: inherit;
+          filter: blur(6px) brightness(.64);
+          -webkit-mask-image: linear-gradient(to right, #000, transparent 24%, transparent 76%, #000);
+          mask-image: linear-gradient(to right, #000, transparent 24%, transparent 76%, #000);
+        }
+      }
+    }
+
     @keyframes heroSettle {
       to { transform: scale(1); }
     }

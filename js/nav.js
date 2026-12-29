@@ -498,8 +498,8 @@ function injectNavStyles() {
       width: min(1440px, 100%);
       max-width: 1440px !important;
       min-height: 70px;
-      padding-top: 12px !important;
-      padding-bottom: 12px !important;
+      padding-top: 4px !important;
+      padding-bottom: 4px !important;
     }
 
     .app-top-header > div:first-child > a.group {
@@ -511,15 +511,33 @@ function injectNavStyles() {
     }
 
     .app-top-header > div:first-child > a.group > span {
-      background: #821a40 !important;
-      padding: 5px 6px 1px;
-      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      width: 144px;
+      height: 62px;
+      background: none !important;
+      padding: 0;
       color: #f1eee8 !important;
       font-family: Anticva, Georgia, serif;
-      font-size: 1.55rem !important;
       font-weight: 400 !important;
       line-height: 1;
-      text-shadow: 0 1px 1px rgba(0, 0, 0, .42), 0 3px 7px rgba(0, 0, 0, .35);
+    }
+
+    .app-brand-mark {
+      display: block;
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+    }
+
+    .app-brand-wordmark {
+      font-size: 16px;
+      line-height: 16px;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px #0006;
     }
 
     .app-top-header .app-header-actions {
@@ -751,6 +769,14 @@ function injectNavStyles() {
     }
 
     @media (max-width: 1120px) {
+      .app-top-header > div:first-child > a.group > .app-brand {
+        width: 44px;
+        height: 44px;
+      }
+
+      .app-brand-mark { width: 44px; height: 44px; }
+      .app-brand-wordmark { display: none; }
+
       .app-top-header > div:first-child {
         min-height: 66px;
         padding-top: 10px !important;
@@ -1051,9 +1077,18 @@ function renderHeader(mount) {
   home.setAttribute("aria-label", "ALVISA SALARY — главная");
 
   const homeText = document.createElement("span");
-  homeText.className =
-    "text-base md:text-lg font-semibold bg-gradient-to-r from-indigo-200 to-slate-100 bg-clip-text text-transparent transition-colors group-hover:from-indigo-300 group-hover:to-white";
-  homeText.textContent = "ALVISA SALARY";
+  homeText.className = "app-brand";
+  homeText.setAttribute("aria-hidden", "true");
+  const homeMark = document.createElement("img");
+  homeMark.className = "app-brand-mark";
+  homeMark.src = new URL("../images/alvisa-monogram-v1.webp", import.meta.url).href;
+  homeMark.alt = "";
+  homeMark.width = 44;
+  homeMark.height = 44;
+  const homeWordmark = document.createElement("span");
+  homeWordmark.className = "app-brand-wordmark";
+  homeWordmark.textContent = "ALVISA SALARY";
+  homeText.append(homeMark, homeWordmark);
   home.appendChild(homeText);
 
   const nav = document.createElement("nav");
