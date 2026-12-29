@@ -13,7 +13,6 @@ let kind='month',context=null,candidates=[],demo=null,busy=false,ready=false,rev
 let musicBlob='',cleanupReveal=null;
 let boundaryTimer=0,serverOffset=0;
 let personalReview=null,personalImport=null;
-const openedResults=new Set();
 const expandedDepartments=new Set();
 const period=()=>context?.periods.find(p=>p.kind===kind);
 function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text||kind==='review';}
@@ -60,7 +59,7 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
   if(!r){root.append(el('h2','', 'Итоги'),el('p','',demoMode?'Завершите тестовое голосование для объявления победителя.':'Итоги пока не опубликованы.'));return;}
   root.append(el('h2','',`Итоги · ${awardPeriodLabel(r.kind,r.period_start)}`));
   if(!r.winners?.length){root.append(el('p','','В этом периоде не было голосов. Победитель не выбран.'));return;}
-  if(r.kind==='year')root.append(el('p','',openedResults.has(`${r.kind}:${r.period_start}`)?`${r.winners.length>1?'Победители':'Победитель'}: ${r.winners.map(p=>p.display_name).join(', ')}`:'Голосование завершено. Команда сделала свой выбор.'));
+  if(r.kind==='year')root.append(el('p','','Голосование завершено. Команда сделала свой выбор.'));
   root.append(el('p','',`Принято голосов: ${r.total_votes}.`));
   const reveal=el('button','awards-button awards-primary',r.kind==='month'?'Экран поздравления':'Объявление победителя');reveal.type='button';
   reveal.addEventListener('click',async()=>{reveal.disabled=true;
@@ -73,7 +72,6 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
         const {MONTHLY_AWARD_MUSIC}=await import('./features/monthlyAwardMusic.js');
         cleanupReveal=openAwardReveal(r,{music:music||MONTHLY_AWARD_MUSIC,musicSync:true,loadMessages:()=>demo?Promise.resolve(demo.messages('month')):staffAwardsMessages('month',r.period_start)});
       }
-      openedResults.add(`${r.kind}:${r.period_start}`);renderResult();
     }
     catch {error('Не удалось открыть поздравление. Результаты голосования сохранены.');}
     finally{reveal.disabled=false;}
