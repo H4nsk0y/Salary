@@ -17,6 +17,18 @@ export function normalizeTaxRate(value) {
   return Number.isFinite(rate) && rate >= 0 && rate <= 1 ? rate : TAX_RATE;
 }
 
+export function firstHalfPayableHours({ month, dayHours = [], nightHours = [], isHoliday = [] } = {}) {
+  let firstHalfDayHours = 0, firstHalfNightHours = 0;
+  for (let i = 0; i < 15; i++) {
+    // January holiday shifts are settled with the final payment, not the advance.
+    if (month === 0 && isHoliday[i]) continue;
+    const day = Number(dayHours[i] ?? 0), night = Number(nightHours[i] ?? 0);
+    if (Number.isFinite(day) && day > 0) firstHalfDayHours += day;
+    if (Number.isFinite(night) && night > 0) firstHalfNightHours += night;
+  }
+  return { firstHalfDayHours, firstHalfNightHours };
+}
+
 export function computePaymentSplit({
   netTotal,
   effectiveOklad,

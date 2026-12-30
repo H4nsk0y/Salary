@@ -1,9 +1,9 @@
 
-import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, normalizeTaxRate, computeHolidayExtraGross } from "./calc.js?v=20261221-2";
+import { parseNumber, BONUS_RATE, TAX_RATE, NIGHT_EXTRA_RATE, computeSalary, computePaymentSplit, firstHalfPayableHours, normalizeTaxRate, computeHolidayExtraGross } from "./calc.js?v=20261230-1";
 import { requireSession } from "./auth.js";
 import { beginPageTiming } from "./performanceTelemetry.js";
 import { paymentCountdown, moscowDay } from "./features/paymentTime.js";
-import { hasDatedPay, hydrateDatedPay, calculateDatedPay, datedDayNorm } from './features/datedPay.js';
+import { hasDatedPay, hydrateDatedPay, calculateDatedPay, datedDayNorm } from './features/datedPay.js?v=20261230-1';
 import { hasRecordedPaidLeavePayment, syncPaidLeavePaymentControls, bindNoPaidLeavePayment } from "./features/paidLeavePayments.js";
 import { readableClientError } from "./clientErrorInsights.js";
 import { saveOfflineTimesheet } from "./features/offlineTimesheets.js";
@@ -50,7 +50,7 @@ import {
   restoreUnfocusedNumericInput,
 } from "./timesheetInput.js?v=20261122-1";
 import { confirmDialog } from "./modal.js";
-import { setupPaymentExplanations } from "./features/paymentExplanations.js";
+import { setupPaymentExplanations } from "./features/paymentExplanations.js?v=20261230-1";
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
 
 import {
@@ -2647,15 +2647,12 @@ function recalcAll() {
   const taxTotal = r.tax + holidayTax;
   const netTotal = r.net + holidayNet;
 
-  const fhDay = sumRange(dayHours, 0, Math.min(14, daysInMonth - 1));
-  const fhNight = sumRange(nightHours, 0, Math.min(14, daysInMonth - 1));
   const paymentSplit = computePaymentSplit({
     taxRate,
     netTotal,
     effectiveOklad,
     monthNorm,
-    firstHalfDayHours: fhDay,
-    firstHalfNightHours: fhNight,
+    ...firstHalfPayableHours({ month, dayHours, nightHours, isHoliday }),
   });
 
   calculated = cloneCalculatedSummary({
@@ -3893,10 +3890,12 @@ document.getElementById("draftBtn")?.addEventListener("click", () => {
 });
 
 setupPaymentExplanations({
-  getContext: () => ({ calculated: currentPaySummary.calculated, actual: currentPaySummary.actual,
-    firstHalfDay: sumRange(dayHours, 0, Math.min(14, daysInMonth - 1)),
-    firstHalfNight: sumRange(nightHours, 0, Math.min(14, daysInMonth - 1)),
-    holiday: holidayWorkedTotals(), draft: isDraftMode }),
+  getContext: () => {
+    const hours = firstHalfPayableHours({ month, dayHours, nightHours, isHoliday });
+    return { calculated: currentPaySummary.calculated, actual: currentPaySummary.actual, month,
+      firstHalfDay: hours.firstHalfDayHours, firstHalfNight: hours.firstHalfNightHours,
+      holiday: holidayWorkedTotals(), draft: isDraftMode };
+  },
   ensureAccess: () => ensureTableMoneyAccess(),
 });
 

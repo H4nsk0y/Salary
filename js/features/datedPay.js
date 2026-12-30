@@ -1,4 +1,4 @@
-import { computeSalary, computePaymentSplit, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE, computeHolidayExtraGross } from '../calc.js';
+import { computeSalary, computePaymentSplit, firstHalfPayableHours, normalizeTaxRate, BONUS_RATE, NIGHT_EXTRA_RATE, computeHolidayExtraGross } from '../calc.js?v=20261230-1';
 import { getBaseDayHoursByProfile, normalizeLeaveTypeLegacy } from './timesheetValues.js';
 import { getProductionCalendarMonth } from '../productionCalendar.js';
 
@@ -62,7 +62,8 @@ export function calculateDatedPay(payload, profile = {}) {
     if (!(Number(period.oklad) > 0) || !Number.isFinite(Number(period.hazardRate)) || Number(period.hazardRate) < 0 || Number(period.hazardRate) > 1) return null;
     const norm = fullNorm(payload, period);
     const effective = Number((Number(period.oklad) * (1 + Number(period.hazardRate))).toFixed(2));
-    let day = 0, night = 0, holidayDay = 0, holidayNight = 0, firstDay = 0, firstNight = 0;
+    let day = 0, night = 0, holidayDay = 0, holidayNight = 0;
+    const periodDays = [], periodNights = [];
     for (let i = 0; i < length; i++) {
       const date = iso(payload.year, payload.month, i + 1);
       if (date < period.from || date > period.through) continue;
@@ -73,7 +74,7 @@ export function calculateDatedPay(payload, profile = {}) {
       if (normalizeLeaveTypeLegacy(payload.leaveType?.[i])) continue;
       result.personalNorm += dailyNorm;
       day += d; night += n;
-      if (i < 15) { firstDay += d; firstNight += n; }
+      periodDays[i] = d; periodNights[i] = n;
       if (calendarFor(payload, period).isHoliday?.[i]) { holidayDay += d; holidayNight += n; }
     }
     const calc = computeSalary({ oklad: effective, normHours: norm, workedHours: day + night, nightHours: night, taxRate });
@@ -81,7 +82,7 @@ export function calculateDatedPay(payload, profile = {}) {
     const r = calc.result, holidayGross = computeHolidayExtraGross(effective / norm, holidayDay + holidayNight);
     const holidayTax = holidayGross * taxRate, holidayNet = holidayGross - holidayTax;
     const split = computePaymentSplit({ netTotal: r.net + holidayNet, effectiveOklad: effective, monthNorm: norm,
-      firstHalfDayHours: firstDay, firstHalfNightHours: firstNight, taxRate });
+      ...firstHalfPayableHours({ month: payload.month, dayHours: periodDays, nightHours: periodNights, isHoliday: calendarFor(payload, period).isHoliday }), taxRate });
     result.net += r.net + holidayNet; result.tax += r.tax + holidayTax; result.gross += r.gross + holidayGross;
     result.advance += split.advance; result.baseFactGross += r.baseFact; result.bonusGross += r.bonus;
     result.nightExtraGross += r.nightExtra; result.holidayExtraGross += holidayGross;

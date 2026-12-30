@@ -1,7 +1,7 @@
 import { categories, todayISO, day, gap, kopecks, budget, salaryMonths, validDate, billPeriodRange, receiveDueSalary, budgetIncomeCycle, cycleIncomes, nextBudgetIncome, expenseDays, archiveExpenseDay, newBudget, dailySpendingLimit, billUrgency, isArchivedBill, findPaidBillDuplicate } from "./features/budgetModel.js?v=20261123-2";
 import { dailyExpenseSummary, preserveDailySpendingAnchor } from "./features/budgetDaily.js";
 import { paymentCountdown } from "./features/budgetCountdown.js";
-import { buildBudgetSalary } from "./features/budgetSalary.js";
+import { buildBudgetSalary } from "./features/budgetSalary.js?v=20261230-1";
 import { requireSession } from "./auth.js";
 import { getMyProfile, listMyBudgetTimesheets, BudgetConflict } from "./db.js";
 import { beginPageDataRequest, finishPageDataRequest } from "./pageLoader.js";

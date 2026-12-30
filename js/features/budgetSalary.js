@@ -1,9 +1,9 @@
 import { resolvePaymentDate } from "./paymentCalendar.js";
 import { getProductionCalendarMonth, shouldApplyProductionCalendar } from "../productionCalendar.js";
 import { kopecks, salaryMonths } from "./budgetModel.js";
-import { computeSalary, computePaymentSplit, normalizeTaxRate, computeHolidayExtraGross } from "../calc.js";
+import { computeSalary, computePaymentSplit, firstHalfPayableHours, normalizeTaxRate, computeHolidayExtraGross } from "../calc.js?v=20261230-1";
 import { getBaseDayHoursByProfile, normalizeNormSnapshot, normalizeLeaveTypeLegacy } from "./timesheetValues.js";
-import { calculateDatedPay, hasDatedPay, hydrateDatedPay } from './datedPay.js';
+import { calculateDatedPay, hasDatedPay, hydrateDatedPay } from './datedPay.js?v=20261230-1';
 const key = (year, month) => `${year}-${month}`;
 const dateISO = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
@@ -49,7 +49,7 @@ export function calculateBudgetPayments(payload, profile = {}) {
   if (!calculation.ok) return null;
   const holidayExtra = computeHolidayExtraGross(effective / norm, holidayDay + holidayNight);
   return computePaymentSplit({ netTotal: calculation.result.net + holidayExtra * (1 - taxRate), effectiveOklad: effective,
-    monthNorm: norm, firstHalfDayHours: total(days.slice(0, 15)), firstHalfNightHours: total(nights.slice(0, 15)), taxRate });
+    monthNorm: norm, ...firstHalfPayableHours({ month: payload.month, dayHours: days, nightHours: nights, isHoliday: payload.isHoliday }), taxRate });
 }
 
 export async function buildBudgetSalary(rows, today, branch, loadCalendar = getProductionCalendarMonth, profile = {}) {
