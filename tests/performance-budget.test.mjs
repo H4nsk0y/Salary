@@ -33,7 +33,8 @@ test("static application stays inside conservative size budgets", () => {
   assert.ok(scriptBytes("js/features/datedPay.js") <= 10_000, "dated pay calculator exceeded 10 KB");
   assert.ok(scriptBytes("js/features/ownerEmployeeTransfer.js") <= 10_000, "transfer UI exceeded 10 KB");
   // Voting and the optional ceremony are loaded only on their own pages.
-  assert.ok(scriptBytes('js/awards.js') <= 17_000, 'awards page exceeded 17 KB');
+  // Includes December-only annual nomination visibility and submission guards.
+  assert.ok(scriptBytes('js/awards.js') <= 17_500, 'awards page exceeded 17.5 KB');
   assert.ok(scriptBytes('js/features/awardProposals.js') <= 14_000, 'lazy candidate moderation exceeded 14 KB');
   assert.ok(scriptBytes('js/features/installOnboarding.js') + scriptBytes('js/features/installOnboardingModel.js') <= 12_000, 'optional install onboarding exceeded 12 KB');
   assert.ok(scriptBytes('js/features/personalYearStats.js') + scriptBytes('js/features/personalYearReview.js') <= 22_000, 'lazy personal review exceeded 22 KB');
@@ -50,7 +51,8 @@ test("static application stays inside conservative size budgets", () => {
   // Follow-up screens: local picker, shared yearly preparation, draft/conflict handling and diagnostics.
   // These modules are page-specific, not additional code on every first load.
   // Candidate proposals are an optional dialog loaded only after an explicit click.
-  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000 + 40_000 + 14_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
+  // Reserve 6 KB for shared strict training validation and annual-season controls.
+  assert.ok(totalScriptBytes <= 1_475_000 + 16_000 + 12_000 + 22_000 + 26_000 + 5_000 + 44_000 + 25_000 + 15_000 + 28_000 + 40_000 + 14_000 + 6_000, `application JavaScript grew to ${totalScriptBytes} bytes`);
   assert.ok(largestScriptBytes <= 155_000, `a JavaScript module grew to ${largestScriptBytes} bytes`);
   assert.ok(bytes("styles/tailwind.css") <= 80_000, "compiled Tailwind CSS exceeded 80 KB");
   for (const page of ["admin", "calculator", "profile", "table"]) {

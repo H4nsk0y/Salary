@@ -1,3 +1,6 @@
+export function isAnnualAwardSeason(now=Date.now()){
+  return new Date(now+10800000).getUTCMonth()===11;
+}
 export function awardDeadline(kind,start){
   const [year,month]=start.split('-').map(Number);
   const day=kind==='year'?29:year===2026&&month===12?28:new Date(Date.UTC(year,month,0)).getUTCDate();
@@ -12,7 +15,10 @@ export function mountAwardCountdown(root=document){
   const node=root.querySelector('[data-awards-year-countdown]');if(!node)return ()=>{};
   const value=node.querySelector('strong'),date=node.querySelector('[data-awards-reveal-date]');let timer;
   const draw=()=>{
-    clearTimeout(timer);if(document.hidden)return;
+    clearTimeout(timer);node.hidden=!isAnnualAwardSeason();if(document.hidden)return;
+    const label=root.querySelector('[data-awards-nomination-label]');
+    if(label)label.textContent=node.hidden?'Сотрудник месяца':'Сотрудник месяца и года';
+    if(node.hidden){timer=setTimeout(draw,60000);return;}
     const now=Date.now(),year=new Intl.DateTimeFormat('en',{timeZone:'Europe/Moscow',year:'numeric'}).format(now);
     const deadline=awardDeadline('year',`${year}-01-01`);
     value.textContent=awardCountdown(deadline,now);

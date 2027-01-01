@@ -1,11 +1,16 @@
 import { confirmDialog } from "./modal.js";
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
+import {parseTrainingInput,normalizeTrainingCode} from './features/trainingInput.js';
 
 const PROGRESS_KEY = "alvisa.timesheetTraining.v1";
 const ACHIEVEMENT_KEY_PREFIX = "alvisa.timesheetTraining.completedOnce.v1";
 const RESULT_KEY_PREFIX = "alvisa.timesheetTraining.result.v2";
 const CHATEAU_ALVISA_BRANCH = "chateau_alvisa";
-const AUTO_ADVANCE_MS = 1150;
+const storage={
+  getItem(key){try{return localStorage.getItem(key);}catch{return null;}},
+  setItem(key,value){try{localStorage.setItem(key,value);}catch{}},
+  removeItem(key){try{localStorage.removeItem(key);}catch{}},
+};
 
 const DAYS = [
   { short: "Пн", full: "Понедельник", date: 1, weekend: false },
@@ -267,10 +272,11 @@ let selectedDayIndex = 0;
 let attempts = 0;
 let completedLessons = new Set();
 let courseFinished = false;
-let autoAdvanceTimer = null;
 let currentUserId = null;
 let activeExamScenario = null;
 let lastExamScore = null;
+let lessonPassed = false;
+let dismissalBackup = null;
 
 let headerCells = [];
 let dayInputs = [];
@@ -317,7 +323,7 @@ function isFemaleChateauProfile(profile) {
 
 function readProgress() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+    const parsed = JSON.parse(storage.getItem(PROGRESS_KEY) || "null");
     if (!parsed || typeof parsed !== "object") return;
 
     completedLessons = new Set(
@@ -336,7 +342,7 @@ function readProgress() {
 }
 
 function saveProgress() {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+  storage.setItem(PROGRESS_KEY, JSON.stringify({
     completed: [...completedLessons],
     current: lessonIndex,
     finished: courseFinished,
@@ -345,12 +351,12 @@ function saveProgress() {
 
 function rememberTrainingCompletion() {
   if (!currentUserId) return;
-  localStorage.setItem(`${ACHIEVEMENT_KEY_PREFIX}:${currentUserId}`, new Date().toISOString());
+  storage.setItem(`${ACHIEVEMENT_KEY_PREFIX}:${currentUserId}`, new Date().toISOString());
 }
 
 function renderTrainingAchievement() {
   if (!elements.achievement) return;
-  const completedAt = currentUserId ? localStorage.getItem(`${ACHIEVEMENT_KEY_PREFIX}:${currentUserId}`) : null;
+  const completedAt = currentUserId ? storage.getItem(`${ACHIEVEMENT_KEY_PREFIX}:${currentUserId}`) : null;
   elements.achievement.hidden = !(courseFinished || completedAt);
   const date = completedAt ? new Date(completedAt) : null;
   elements.achievement.title = date && !Number.isNaN(date.getTime())
@@ -361,7 +367,7 @@ function readTrainingResult() {
   if (!currentUserId) return { masteredLessons: [], bestExamScore: 0 };
 
   try {
-    const parsed = JSON.parse(localStorage.getItem(`${RESULT_KEY_PREFIX}:${currentUserId}`) || "null");
+    const parsed = JSON.parse(storage.getItem(`${RESULT_KEY_PREFIX}:${currentUserId}`) || "null");
     return {
       masteredLessons: Array.isArray(parsed?.masteredLessons) ? parsed.masteredLessons : [],
       bestExamScore: Number.isFinite(Number(parsed?.bestExamScore)) ? Number(parsed.bestExamScore) : 0,
@@ -378,7 +384,7 @@ function rememberTrainingProgress() {
   const masteredLessons = [...new Set([...previous.masteredLessons, ...completedLessons])];
   const bestExamScore = Math.max(previous.bestExamScore, Number(lastExamScore) || 0);
 
-  localStorage.setItem(`${RESULT_KEY_PREFIX}:${currentUserId}`, JSON.stringify({
+  storage.setItem(`${RESULT_KEY_PREFIX}:${currentUserId}`, JSON.stringify({
     masteredLessons,
     bestExamScore,
     updatedAt: new Date().toISOString(),
@@ -485,42 +491,12 @@ function renderTheory() {
   );
 }
 
-function normalizeLetters(value) {
-  return String(value ?? "")
-    .trim()
-    .toUpperCase()
-    .replaceAll("O", "О")
-    .replaceAll("T", "Т")
-    .replaceAll("B", "Б")
-    .replaceAll("D", "Д")
-    .replaceAll("Z", "З")
-    .replaceAll("U", "У")
-    .replaceAll("Y", "У")
-    .replaceAll("N", "Н")
-    .replaceAll("V", "В")
-    .replaceAll("L", "Л")
-    .replace(/\s+/g, "");
-}
-
 function normalizeCode(value) {
-  const token = normalizeLetters(value);
-  if (token === "О") return "ОТ";
-  if (token === "БЛ") return "Б";
-  return VALID_CODES.has(token) ? token : null;
+  return normalizeTrainingCode(value);
 }
 
 function parseActual(value, row) {
-  const raw = String(value ?? "").trim();
-  if (!raw || raw === "0" || raw === "0.0" || raw === "0,0") return { kind: "blank", value: null };
-
-  if (row === "day") {
-    const code = normalizeCode(raw);
-    if (code) return { kind: "code", value: code };
-  }
-
-  const number = Number(raw.replace(",", "."));
-  if (Number.isFinite(number) && number >= 0) return { kind: "number", value: number };
-  return { kind: "invalid", value: raw };
+  return parseTrainingInput(value,row);
 }
 
 function isCodeValue(value) {
@@ -551,6 +527,7 @@ function createRowLabel(text) {
 }
 
 function buildTrainingTable() {
+  dismissalBackup = null;
   headerCells = [];
   dayInputs = [];
   nightInputs = [];
@@ -621,7 +598,9 @@ function createTrainingInput(row, index) {
   input.className = "trainer-input";
   input.dataset.row = row;
   input.dataset.dayIndex = String(index);
-  input.inputMode = row === "night" ? "decimal" : "text";
+  input.inputMode = "decimal";
+  input.maxLength = 32;
+  input.setAttribute('aria-describedby','trainingInputStatus');
   input.autocomplete = "off";
   input.autocapitalize = "characters";
   input.spellcheck = false;
@@ -633,13 +612,10 @@ function createTrainingInput(row, index) {
   });
   input.addEventListener("input", () => {
     userStartedExercise = true;
-    if (row === "night") {
-      input.value = input.value.replace(/[^0-9.,]/g, "");
-    } else {
-      input.value = input.value.toUpperCase().replace(/\s+/g, "");
-    }
     clearEvaluation();
-    setFeedback("Заполнение изменено. Нажмите «Проверить», когда закончите.");
+    lessonPassed=false;
+    elements.primary.textContent=currentLesson().isExam?'Сдать экзамен':'Проверить';
+    showInputStatus(input,true);
   });
   input.addEventListener("blur", () => normalizeInput(input));
   input.addEventListener("keydown", handleInputNavigation);
@@ -669,24 +645,38 @@ function normalizeInput(input) {
   } else if (actual.kind === "blank") {
     input.value = "";
   } else {
-    input.value = normalizeLetters(input.value);
+    input.setAttribute('aria-invalid','true');
   }
 
   applyInputLocks();
   renderMarks();
   input.dataset.prevValue = input.value ?? "";
+  showInputStatus(input);
+}
+
+function showInputStatus(input,changed=false){
+  const parsed=parseActual(input.value,input.dataset.row);
+  const status=document.getElementById('trainingInputStatus');
+  let message=parsed.kind==='invalid'?parsed.message:'';
+  const index=Number(input.dataset.dayIndex),day=parseActual(dayInputs[index]?.value,'day'),night=parseActual(nightInputs[index]?.value,'night');
+  if(!message&&day.kind==='number'&&night.kind==='number'&&day.value+night.value>24)message='Сумма дневных и ночных часов за одну дату не может превышать 24.';
+  input.setAttribute('aria-invalid',String(Boolean(message)));
+  if(status){status.textContent=message?`${DAYS[index].full}: ${message}`:'';status.hidden=!message;}
+  if(!message&&changed)setFeedback('Заполнение изменено. Нажмите «Проверить», когда закончите.');
 }
 
 function clearDismissalTail(startIndex) {
   for (let i = startIndex; i < DAYS.length; i += 1) {
     if (normalizeCode(dayInputs[i]?.value) !== "УВ") continue;
-    dayInputs[i].value = "";
-    nightInputs[i].value = "";
-    marks[i] = null;
+    dayInputs[i].value = dismissalBackup?.[i]?.day??"";
+    nightInputs[i].value = dismissalBackup?.[i]?.night??"";
+    marks[i] = dismissalBackup?.[i]?.mark??null;
   }
+  dismissalBackup=null;
 }
 
 function fillDismissalTail(startIndex) {
+  dismissalBackup??=dayInputs.map((input,i)=>({day:input.value,night:nightInputs[i].value,mark:marks[i]}));
   for (let i = startIndex; i < DAYS.length; i += 1) {
     dayInputs[i].value = "УВ";
     nightInputs[i].value = "";
@@ -729,6 +719,8 @@ function applyInputLocks() {
 
   const selectedLocked = dismissalIndex >= 0 && selectedDayIndex > dismissalIndex;
   for (const button of elements.markButtons) button.disabled = selectedLocked;
+  const picker=document.getElementById('trainingCodePicker');
+  if(picker){picker.disabled=selectedLocked;picker.value=normalizeCode(dayInputs[selectedDayIndex]?.value)||'';}
 }
 
 function setSelectedDay(index) {
@@ -761,6 +753,7 @@ function renderMarks() {
 }
 
 function clearEvaluation() {
+  for(const input of [...dayInputs,...nightInputs])input.removeAttribute('aria-invalid');
   document.querySelectorAll(".training-table .is-error, .training-table .is-correct").forEach((element) => {
     element.classList.remove("is-error", "is-correct");
   });
@@ -792,7 +785,7 @@ function setFeedback(message, tone = "neutral", details = []) {
 
 function describeActual(actual) {
   if (actual.kind === "blank") return "ячейка оставлена пустой";
-  if (actual.kind === "invalid") return `введено непонятное значение «${actual.value}»`;
+  if (actual.kind === "invalid") return actual.message;
   if (actual.kind === "code") return `указан код ${actual.value}`;
   return `указано ${formatHours(actual.value)} часа`;
 }
@@ -952,6 +945,7 @@ function validateCurrentExercise() {
       errors.push(explainMarkError(day, actualMark, expectedMark));
     }
   });
+  document.querySelectorAll('.training-table td.is-error input').forEach(input=>input.setAttribute('aria-invalid','true'));
 
   const examScore = lesson.isExam
     ? Math.max(0, Math.round(((correctRequiredChecks - unexpectedValues) / Math.max(1, requiredChecks)) * 100))
@@ -984,6 +978,7 @@ function validateCurrentExercise() {
     ? `Нашлось ошибок: ${errors.length}. ${lessonHint}`
     : `Осталось ошибок: ${errors.length}. Проверьте объяснения ниже.`;
   setFeedback(summary, "error", visibleErrors);
+  document.querySelector('.training-table td.is-error input:not(:disabled)')?.focus({preventScroll:true});
   return false;
 }
 
@@ -995,25 +990,8 @@ function completeCurrentLesson() {
   updateProgressUi();
   renderLessonStrip();
 
-  const isLast = lessonIndex === LESSONS.length - 1;
-  elements.successMessage.textContent = isLast ? "Все уроки пройдены." : "Переходим к следующему уроку…";
-  elements.successOverlay.classList.add("is-visible");
-  elements.successOverlay.setAttribute("aria-hidden", "false");
-
-  window.clearTimeout(autoAdvanceTimer);
-  autoAdvanceTimer = window.setTimeout(() => {
-    elements.successOverlay.classList.remove("is-visible");
-    elements.successOverlay.setAttribute("aria-hidden", "true");
-
-    if (isLast) {
-      courseFinished = true;
-      saveProgress();
-      renderCompletion();
-    } else {
-      goToLesson(lessonIndex + 1);
-    }
-  }, AUTO_ADVANCE_MS);
-
+  lessonPassed=true;
+  elements.primary.textContent=completedLessons.size===LESSONS.length?'Завершить обучение':lesson.isExam?'К непройденному уроку':'Следующий урок';
   saveProgress();
 }
 
@@ -1068,6 +1046,7 @@ function renderLessonStrip() {
 }
 
 function renderLesson() {
+  lessonPassed=false;
   courseFinished = false;
   renderTrainingAchievement();
   attempts = 0;
@@ -1131,7 +1110,6 @@ function renderCompletion() {
 }
 
 function goToLesson(index) {
-  window.clearTimeout(autoAdvanceTimer);
   elements.successOverlay.classList.remove("is-visible");
   elements.successOverlay.setAttribute("aria-hidden", "true");
   lessonIndex = Math.min(LESSONS.length - 1, Math.max(0, Number(index) || 0));
@@ -1142,6 +1120,8 @@ function goToLesson(index) {
 
 function resetCurrentLesson() {
   if (currentLesson().type !== "exercise") return;
+  lessonPassed=false;
+  elements.primary.textContent=currentLesson().isExam?'Сдать экзамен':'Проверить';
   attempts = 0;
   buildTrainingTable();
   const lesson = currentLesson();
@@ -1158,6 +1138,8 @@ function chooseNewExamScenario() {
   const alternatives = EXAM_SCENARIOS.filter((scenario) => scenario.id !== activeExamScenario?.id);
   activeExamScenario = alternatives[Math.floor(Math.random() * alternatives.length)] || pickExamScenario();
   lastExamScore = null;
+  lessonPassed=false;
+  elements.primary.textContent='Сдать экзамен';
   attempts = 0;
   elements.lessonDescription.textContent = activeExamScenario.description;
   buildTrainingTable();
@@ -1189,7 +1171,7 @@ async function resetAllProgress() {
   courseFinished = false;
   activeExamScenario = null;
   lastExamScore = null;
-  localStorage.removeItem(PROGRESS_KEY);
+  storage.removeItem(PROGRESS_KEY);
   renderLesson();
 }
 
@@ -1229,6 +1211,8 @@ function bindEvents() {
   for (const button of elements.markButtons) {
     button.addEventListener("click", () => {
       userStartedExercise = true;
+      lessonPassed=false;
+      elements.primary.textContent=currentLesson().isExam?'Сдать экзамен':'Проверить';
       const mark = button.dataset.mark;
       marks[selectedDayIndex] = marks[selectedDayIndex] === mark ? null : mark;
       clearEvaluation();
@@ -1238,6 +1222,11 @@ function bindEvents() {
   }
 
   elements.primary.addEventListener("click", () => {
+    if(lessonPassed){
+      if(completedLessons.size===LESSONS.length)renderCompletion();
+      else goToLesson(currentLesson().isExam?LESSONS.findIndex(lesson=>!completedLessons.has(lesson.id)):lessonIndex+1);
+      return;
+    }
     if (currentLesson().type === "theory") {
       completedLessons.add(currentLesson().id);
       rememberTrainingProgress();
@@ -1247,6 +1236,15 @@ function bindEvents() {
       return;
     }
     validateCurrentExercise();
+  });
+  document.getElementById('trainingCodePicker')?.addEventListener('change',event=>{
+    const input=dayInputs[selectedDayIndex];
+    if(!input||input.disabled)return;
+    input.dataset.prevValue=input.value;
+    input.value=event.target.value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    normalizeInput(input);
+    input.focus({preventScroll:true});
   });
 
   elements.previous.addEventListener("click", () => goToLesson(lessonIndex - 1));
@@ -1259,7 +1257,7 @@ function bindEvents() {
     courseFinished = false;
     activeExamScenario = null;
     lastExamScore = null;
-    localStorage.removeItem(PROGRESS_KEY);
+    storage.removeItem(PROGRESS_KEY);
     renderLesson();
   });
 }

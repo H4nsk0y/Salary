@@ -4,7 +4,7 @@ import { confirmDialog } from './modal.js';
 import { safeAvatarUrl } from './features/safeAvatarUrl.js';
 import { awardGroups,awardPeriodLabel,awardError,canChangeAward,normalizeAwardReason,MIN_AWARD_REASON,AWARD_REVEAL_MUSIC } from './features/awardsModel.js';
 import { ANNUAL_AWARD_MUSIC } from './features/annualAwardTimeline.js';
-import { awardDeadline } from './features/awardSchedule.js';
+import { awardDeadline,isAnnualAwardSeason } from './features/awardSchedule.js';
 
 const $=id=>document.getElementById(id),demoMode=document.body.dataset.awardsMode==='demo';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -15,6 +15,11 @@ let boundaryTimer=0,serverOffset=0;
 let personalReview=null,personalImport=null;
 const expandedDepartments=new Set();
 const period=()=>context?.periods.find(p=>p.kind===kind);
+const annualAvailable=()=>demoMode||isAnnualAwardSeason(Date.now()+serverOffset);
+function syncAnnualTab(){
+  $('tabYear').hidden=!annualAvailable();
+  if(kind==='year'&&!annualAvailable())selectTab($('tabMonth'));
+}
 function error(text='') {$('awardsError').textContent=text;$('awardsError').hidden=!text||kind==='review';}
 function saveDemo(){if(demo)try{localStorage.setItem('alvisa.awards.demo.v1',JSON.stringify(demo.state));}catch{}}
 function updateDraft(){const d=drafts[kind];d.reason=$('awardsReason').value;d.requestId='';updateSubmit();}
@@ -77,7 +82,7 @@ function renderResult(){const root=$('awardsResult'),r=period()?.previous_result
     finally{reveal.disabled=false;}
   });root.append(reveal);
 }
-function render(){const p=period();if(!p)return;
+function render(){syncAnnualTab();const p=period();if(!p)return;
   const deadline=p.reveal_at?Date.parse(p.reveal_at):awardDeadline(kind,p.period_start);
   $('awardsPeriod').textContent=`${awardPeriodLabel(kind,p.period_start)} · ${p.closed?'Итоги объявлены':'Объявление'} ${new Date(deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})} МСК`;
   $('awardsStatus').textContent=p.closed||demo?.state.closed?'Голосование завершено.':context.eligible?'':'Для участия необходимо быть добавленным в отдел.';
@@ -100,6 +105,7 @@ async function load(){const ownRevision=++revision;$('awardsRefresh').disabled=t
 }
 $('awardsVoteForm').addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!ready||$('awardsSubmit').disabled)return;
+  if(kind==='year'&&!annualAvailable()){syncAnnualTab();return;}
   const voteKind=kind,p=period(),d=drafts[kind],nominee=candidates.find(p=>p.user_id===d.selected),reason=normalizeAwardReason(d.reason);
   if(!nominee)return;busy=true;updateSubmit();
   try {const confirmed=await confirmDialog({title:p.own?'Изменить голос?':'Подтвердить голос?',message:`${nominee.display_name} · ${awardPeriodLabel(voteKind,p.period_start)}`,
@@ -116,7 +122,7 @@ $('awardsVoteForm').addEventListener('submit',async e=>{
 $('awardsReason').addEventListener('input',updateDraft);$('awardsSearch').addEventListener('input',()=>{if(ready)renderPeople();});
 $('awardsRefresh').addEventListener('click',()=>{if(!busy){if(kind==='review')personalReview?.refresh();else void load();}});
 function selectTab(tab){
-  if(busy)return;kind=tab.dataset.kind;const personal=kind==='review';
+  if(busy)return;if(tab.dataset.kind==='year'&&!annualAvailable())tab=$('tabMonth');kind=tab.dataset.kind;const personal=kind==='review';
   for(const id of ['awardsPanel','awardsResult','awardsPeriod','awardsStatus','awardsError'])$(id).hidden=personal||(id==='awardsError'&&!$(id).textContent);
   $('personalYearPanel').hidden=!personal;
   for(const button of document.querySelectorAll('[data-kind]')){const active=button===tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
@@ -131,7 +137,7 @@ function selectTab(tab){
   const url=new URL(location.href);if(personal)url.searchParams.set('tab','review');else url.searchParams.delete('tab');history.replaceState(null,'',url);tab.focus();
 }
 for(const tab of document.querySelectorAll('[data-kind]')){tab.addEventListener('click',()=>selectTab(tab));tab.addEventListener('keydown',e=>{
-  if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const tabs=[...document.querySelectorAll('[data-kind]')],index=tabs.indexOf(tab);selectTab(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);}
+  if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const tabs=[...document.querySelectorAll('[data-kind]')].filter(t=>!t.hidden),index=tabs.indexOf(tab);selectTab(tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);}
 });}
 async function init(){try{await requireSession();}catch{location.href=`login.html?next=${demoMode?'awards-lab.html':'awards.html'}`;return;}
   if(!demoMode){
@@ -164,8 +170,8 @@ async function init(){try{await requireSession();}catch{location.href=`login.htm
   }
   if(new URL(location.href).searchParams.get('tab')==='review')selectTab($('tabMyYear'));
   else if(new URL(location.href).searchParams.get('tab')==='year')selectTab($('tabYear'));
-  await load();
+  syncAnnualTab();await load();
 }
 void init().catch(e=>error(awardError(e)));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(boundaryTimer);else scheduleBoundary();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(boundaryTimer);else {syncAnnualTab();scheduleBoundary();}});
 window.addEventListener('pagehide',()=>{clearTimeout(boundaryTimer);cleanupReveal?.();});

@@ -1,4 +1,5 @@
 import { shouldNavigateGrid } from "./features/gridKeyboard.js";
+import {parseTrainingInput,normalizeTrainingCode} from './features/trainingInput.js';
 
 const RESULT_KEY_PREFIX = "alvisa.timesheetTraining.result.v2";
 const MANAGER_PROGRESS_KEY_PREFIX = "alvisa.managerTraining.progress.v1";
@@ -442,24 +443,8 @@ const MISSIONS = [
   { id: "final-department", shortTitle: "Финал", build: buildFinalDepartment },
 ];
 
-function normalizeLetters(value) {
-  return String(value ?? "").trim().toUpperCase()
-    .replaceAll("O", "О").replaceAll("T", "Т").replaceAll("B", "Б")
-    .replaceAll("D", "Д").replaceAll("Z", "З").replaceAll("U", "У")
-    .replaceAll("Y", "У").replaceAll("N", "Н").replaceAll("V", "В")
-    .replace(/\s+/g, "");
-}
-
 function parseValue(raw, row) {
-  const text = String(raw ?? "").trim();
-  if (!text || text === "0") return { kind: "blank", value: null };
-  if (row === "day") {
-    const code = normalizeLetters(text);
-    if (VALID_CODES.has(code)) return { kind: "code", value: code };
-  }
-  const number = Number(text.replace(",", "."));
-  if (Number.isFinite(number) && number >= 0 && number <= 24) return { kind: "number", value: number };
-  return { kind: "invalid", value: text };
+  return parseTrainingInput(raw,row);
 }
 
 function valuesMatch(actual, expected) {
@@ -590,7 +575,7 @@ function normalizeInput(input, state, row, index) {
   if (parsed.kind === "number") input.value = formatHours(parsed.value).replace(",", ".");
   else if (parsed.kind === "code") input.value = parsed.value;
   else if (parsed.kind === "blank") input.value = "";
-  else input.value = normalizeLetters(input.value);
+  else input.setAttribute('aria-invalid','true');
 
   if (row === "day") state.dayValues[index] = input.value;
   else state.nightValues[index] = input.value;
@@ -609,14 +594,16 @@ function normalizeInput(input, state, row, index) {
 function clearDismissalTail(state, startIndex) {
   for (let day = startIndex; day < MONTH_DAYS; day += 1) {
     if (parseValue(state.dayValues[day], "day").value !== "УВ") continue;
-    state.dayValues[day] = "";
-    state.nightValues[day] = "";
-    if (state.dayInputs[day]) state.dayInputs[day].value = "";
-    if (state.nightInputs[day]) state.nightInputs[day].value = "";
+    state.dayValues[day] = state.dismissalBackup?.day[day]??"";
+    state.nightValues[day] = state.dismissalBackup?.night[day]??"";
+    if (state.dayInputs[day]) state.dayInputs[day].value = state.dayValues[day];
+    if (state.nightInputs[day]) state.nightInputs[day].value = state.nightValues[day];
   }
+  state.dismissalBackup=null;
 }
 
 function fillDismissalTail(state, startIndex) {
+  state.dismissalBackup??={day:[...state.dayValues],night:[...state.nightValues]};
   for (let day = startIndex; day < MONTH_DAYS; day += 1) {
     state.dayValues[day] = "УВ";
     state.nightValues[day] = "";
@@ -653,18 +640,17 @@ function createManagerInput(state, row, index) {
   input.type = "text";
   input.className = "manager-input";
   input.autocomplete = "off";
+  input.maxLength=32;
   input.inputMode = row === "night" ? "decimal" : "text";
   input.setAttribute("aria-label", `${state.employee.name}, ${row === "day" ? "день" : "ночь"}, ${index + 1} число`);
   input.addEventListener("focus", () => setSelectedDay(index));
   input.addEventListener("input", () => {
     const previousValue = row === "day" ? state.dayValues[index] : state.nightValues[index];
-    if (row === "night") input.value = input.value.replace(/[^0-9.,]/g, "");
-    else input.value = input.value.toUpperCase().replace(/\s+/g, "");
     if (row === "day") state.dayValues[index] = input.value;
     else state.nightValues[index] = input.value;
     if (row === "day") {
       const previousWasDismissed = parseValue(previousValue, "day").value === "УВ";
-      const currentCode = normalizeLetters(input.value);
+      const currentCode = normalizeTrainingCode(input.value);
       if (previousWasDismissed && currentCode !== "УВ") {
         clearDismissalTail(state, index + 1);
       }
@@ -679,6 +665,9 @@ function createManagerInput(state, row, index) {
     missionPassed = false;
     elements.check.textContent = "Проверить отдел";
     clearEvaluation();
+    const parsed=parseValue(input.value,row);
+    input.setAttribute('aria-invalid',String(parsed.kind==='invalid'));
+    if(parsed.kind==='invalid')setManagerFeedback(parsed.message,'error');
     applyInputLocks(state);
     renderSummary(state);
   });
@@ -883,11 +872,11 @@ function validateEmployee(state, errors) {
 
     if (dayActual.kind === "invalid") {
       dayCell?.classList.add("is-error");
-      errors.push(`${employee.name}: ${day.date} число, день — некорректное значение.`);
+      errors.push(`${employee.name}: ${day.date} число, день — ${dayActual.message}`);
     }
     if (nightActual.kind === "invalid") {
       nightCell?.classList.add("is-error");
-      errors.push(`${employee.name}: ${day.date} число, ночь — некорректное значение.`);
+      errors.push(`${employee.name}: ${day.date} число, ночь — ${nightActual.message}`);
     }
     if (dayActual.kind === "number" && nightActual.kind === "number" && dayActual.value + nightActual.value > 24) {
       dayCell?.classList.add("is-error");
@@ -1067,7 +1056,7 @@ function readManagerProgress() {
 function saveManagerProgress() {
   const key = managerProgressKey();
   if (!key) return;
-  localStorage.setItem(key, JSON.stringify({ completed: [...completedMissions], current: missionIndex }));
+  try {localStorage.setItem(key, JSON.stringify({ completed: [...completedMissions], current: missionIndex }));} catch {}
 }
 
 function saveManagerResult() {
@@ -1082,7 +1071,7 @@ function saveManagerResult() {
   result.managerCompletedMissions = [...completedMissions];
   result.managerCourseCompleted = completedMissions.size === MISSIONS.length;
   result.updatedAt = new Date().toISOString();
-  localStorage.setItem(key, JSON.stringify(result));
+  try {localStorage.setItem(key, JSON.stringify(result));} catch {}
 }
 
 function renderManagerCompletion() {

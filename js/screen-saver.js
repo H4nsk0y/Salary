@@ -68,6 +68,7 @@ buildingImage.addEventListener('error', () => {
   buildingImage.src = './images/app-icon-512.png';
 });
 syncBuildingTheme();
+window.addEventListener('alvisa:festive-theme-change', syncBuildingTheme);
 setInterval(syncBuildingTheme, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBuildingTheme(); });
 const pointer = { x: 0, y: 0, active: false, dragging: false };

@@ -18,7 +18,7 @@ export function awardGroups(candidates,query='') {
 export function awardError(error) {
   const raw=String(error?.message ?? error);
   const messages={AWARD_MEMBERSHIP_REQUIRED:'Сначала необходимо быть добавленным в отдел.',AWARD_REASON_REQUIRED:'Обоснование должно содержать от 30 до 2000 символов.',
-    MONTH_VOTE_LOCKED:'В этом месяце вы уже меняли голос. Больше изменить его нельзя.',YEAR_VOTE_LOCKED:'Годовой голос уже принят и не может быть изменён.',
+    MONTH_VOTE_LOCKED:'В этом месяце вы уже меняли голос. Больше изменить его нельзя.',YEAR_VOTE_LOCKED:'Годовой голос уже принят и не может быть изменён.',AWARD_YEAR_NOT_OPEN:'Выбор сотрудника года откроется в декабре.',
     SELF_VOTE_DENIED:'Нельзя голосовать за себя.',SAME_NOMINEE:'Вы уже проголосовали за этого сотрудника.',NOMINEE_NOT_FOUND:'Сотрудник больше недоступен. Обновите список.',
     AWARD_PROPOSAL_NAME_REQUIRED:'Укажите фамилию и имя сотрудника: от 5 до 200 символов.',AWARD_DEPARTMENT_REQUIRED:'Выберите отдел сотрудника.',
     AWARD_CANDIDATE_EXISTS:'Этот сотрудник уже есть в списке кандидатов. Найдите его по ФИО.',AWARD_PROPOSAL_LIMIT:'На проверке уже пять ваших предложений или достигнут суточный лимит. Дождитесь рассмотрения.',

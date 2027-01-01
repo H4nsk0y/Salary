@@ -488,6 +488,13 @@
 
     .manager-input:disabled { cursor: not-allowed; opacity: 0.3; }
 
+    .training-entry-tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px; }
+    .training-entry-tools label { font-size:14px; }
+    #trainingCodePicker { max-width:100%; min-height:44px; padding:8px 12px; border:1px solid #49515a; border-radius:6px; background:#15191d; color:#f1eee8; font-size:16px; }
+    #trainingInputStatus { margin-top:12px; color:#f6a4b9; font-size:14px; }
+    .trainer-input[aria-invalid="true"] { border-color:#ef7898; box-shadow:0 0 0 2px #ef789844; }
+    .trainer-input { font-size:16px; min-height:44px; }
+
     .success-overlay {
       position: fixed;
       inset: 0;
@@ -632,7 +639,7 @@
     .training-title {
       margin-top: 10px !important;
       color: var(--porcelain) !important;
-      font-size: clamp(2.75rem, 6vw, 5rem) !important;
+      font-size: 40px !important;
       line-height: 0.96 !important;
     }
 
@@ -786,13 +793,12 @@
       background: rgba(241, 238, 232, 0.018);
     }
 
-    #lessonKind,
-
+    #lessonKind { color:var(--gold); font-size:12px; line-height:1.4; margin-bottom:8px; }
     #lessonTitle,
     #managerMissionTitle {
       margin-top: 6px !important;
       color: var(--porcelain) !important;
-      font-size: clamp(1.75rem, 3vw, 2.35rem) !important;
+      font-size: 30px !important;
       line-height: 1.05 !important;
     }
 
@@ -934,7 +940,7 @@
     @media (max-width: 767px) {
       .training-shell { width: min(100% - 24px, 1460px); }
       .training-hero { padding-top: 10px; padding-bottom: 22px; }
-      .training-title { font-size: 2.8rem !important; }
+      .training-title { font-size: 32px !important; }
       .training-controls { grid-template-columns: 1fr; padding: 12px; }
       .course-progress { padding: 13px 12px 11px; }
       .lesson-tab { min-width: 138px; }
@@ -947,7 +953,7 @@
       .training-table th,
       .training-table td { height: 56px; padding: 5px 3px; }
       .training-table .row-label { width: 62px; min-width: 62px; }
-      .trainer-input { width: 52px; min-height: 40px; }
+      .trainer-input { width: 52px; min-height: 44px; }
       .feedback-box { margin: 14px 12px 0 !important; }
       .lesson-actions { padding: 16px 12px 18px; }
       .lesson-actions > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
@@ -1061,6 +1067,22 @@
             </tbody>
           </table>
         </div>
+
+        <div class="training-entry-tools">
+          <label for="trainingCodePicker">Отсутствие в выбранный день</label>
+          <select id="trainingCodePicker">
+            <option value="">Без кода</option>
+            <option value="ОТ">ОТ · Оплачиваемый отпуск</option>
+            <option value="Б">Б · Больничный</option>
+            <option value="У">У · Учебный отпуск</option>
+            <option value="ОД">ОД · Отпуск без оплаты</option>
+            <option value="ОЗ">ОЗ · Обязательный отпуск без оплаты</option>
+            <option value="УД">УД · Учебный отпуск без оплаты</option>
+            <option value="НТ">НТ · Ещё не трудоустроен</option>
+            <option value="УВ">УВ · Уволен</option>
+          </select>
+        </div>
+        <p id="trainingInputStatus" role="status" aria-live="polite" hidden></p>
 
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
           <span>Часы и коды вводятся так же, как в настоящем табеле.</span>
@@ -1193,7 +1215,7 @@
   </div>
 
 <script type="module" src="./js/nav.js?v=20261203-3"></script>
-  <script type="module" src="./js/timesheet-training.js?v=20261203-2"></script>
-  <script type="module" src="./js/manager-training.js?v=20261203-2"></script>
+  <script type="module" src="./js/timesheet-training.js?v=20270101-1"></script>
+  <script type="module" src="./js/manager-training.js?v=20270101-1"></script>
 </body>
 </html>

@@ -27,7 +27,8 @@ test("festive window is bounded by Moscow midnight, not browser timezone", () =>
   assert.equal(isFestiveSeason(FESTIVE_END - 1), true);
   assert.equal(isFestiveSeason(FESTIVE_END), false);
   assert.equal(isFestiveSeason(Date.parse("2027-01-09T23:59:59+03:00")), true);
-  assert.equal(isFestiveSeason(Date.parse("2027-01-10T00:00:00+03:00")), false);
+  assert.equal(isFestiveSeason(Date.parse("2027-01-10T23:59:59+03:00")), true);
+  assert.equal(isFestiveSeason(Date.parse("2027-01-11T00:00:00+03:00")), false);
   assert.equal(isFestiveSeason(Date.parse("2027-12-20T00:00:00+03:00")), false);
 });
 

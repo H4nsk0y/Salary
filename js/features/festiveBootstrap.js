@@ -1,5 +1,6 @@
 export const FESTIVE_START = Date.parse("2026-11-28T00:00:00+03:00");
-export const FESTIVE_END = Date.parse("2027-01-10T00:00:00+03:00");
+export const FESTIVE_END = Date.parse("2027-01-11T00:00:00+03:00");
+let lastTheme;
 
 export function isFestiveSeason(now = Date.now()) {
   return now >= FESTIVE_START && now < FESTIVE_END;
@@ -21,6 +22,10 @@ export function updateFestiveLoader() {
   let remembered = false;
   try { remembered = sessionStorage.getItem("alvisa.festive.preview") === "1"; } catch { /* Optional local preview. */ }
   const active = isFestiveSeason() || isLocalFestivePreview(location.href, remembered);
+  if (lastTheme !== active) {
+    lastTheme = active;
+    window.dispatchEvent(new CustomEvent('alvisa:festive-theme-change'));
+  }
   const normal = new URL("../../images/app-icon-512.png", import.meta.url).href;
   const festive = new URL("../../images/festive-loader-v1.webp", import.meta.url).href;
   document.querySelectorAll(".alvisa-page-loader-icon").forEach(image => {

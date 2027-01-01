@@ -57,8 +57,8 @@ test("loading screen uses the decorated building only during the event or local 
       assert.equal(await page.locator('.alvisa-page-loader-icon').evaluate(image => getComputedStyle(image).animationName), 'alvisa-loader-fade');
       await page.close();
     });
-    await t.test("January 10 uses the ordinary image again", async () => {
-      const { page } = await open({ date: "2027-01-10T00:00:00+03:00" });
+    await t.test("January 11 uses the ordinary image again", async () => {
+      const { page } = await open({ date: "2027-01-11T00:00:00+03:00" });
       assert.match(await page.locator('.alvisa-page-loader-icon').getAttribute('src'), /app-icon-512\.png$/);
       await page.close();
     });

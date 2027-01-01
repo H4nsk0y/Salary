@@ -2,7 +2,7 @@ import { getSession } from '../auth.js';
 import { staffAwardsContext } from '../db.js';
 import { supabase } from '../supabaseClient.js';
 import { confirmDialog } from '../modal.js';
-import { reminderDay, pendingAwardVotes, awardReminderCopy } from './awardReminderModel.js';
+import { reminderDay, isAwardReminderDay, pendingAwardVotes, awardReminderCopy } from './awardReminderModel.js';
 
 const skipPage = () => /\/(?:awards(?:-lab)?|login|offline|screen-saver|year-review)\.html$/.test(location.pathname);
 const visible = element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden' && getComputedStyle(element).display !== 'none' && Number(getComputedStyle(element).opacity) > .05;
@@ -35,7 +35,8 @@ function mark(key, day) {
 export function startAwardReminder(profile, { delayMs = 1800 } = {}) {
   if (!profile?.user_id || skipPage()) return () => {};
   const userId = profile.user_id, key = `alvisa.awards.reminder.v1:${userId}`;
-  if (seen(key, reminderDay())) return () => {};
+  const due = () => isAwardReminderDay() && !seen(key, reminderDay());
+  if (!due()) return () => {};
   const controller = new AbortController(), { signal } = controller;
   const stop = () => controller.abort();
   const subscription = supabase.auth.onAuthStateChange((_event, session) => {
@@ -43,20 +44,22 @@ export function startAwardReminder(profile, { delayMs = 1800 } = {}) {
   }).data.subscription;
   window.addEventListener('pagehide', stop, { once: true });
   async function run() {
-    if (seen(key, reminderDay()) || signal.aborted) return;
+    if (!due() || signal.aborted) return;
     await wait(delayMs, signal);
     for (let attempt = 0; attempt < 30 && pageBusy() && !signal.aborted; attempt++) await wait(2000, signal);
-    if (signal.aborted || pageBusy() || seen(key, reminderDay())) return;
+    if (signal.aborted || pageBusy() || !due()) return;
     if ((await getSession())?.user?.id !== userId || signal.aborted) return;
     const context = await staffAwardsContext();
     if (signal.aborted || (await getSession())?.user?.id !== userId) return;
-    const pending = pendingAwardVotes(context), day = reminderDay();
+    const now = Date.parse(context?.server_now) || Date.now();
+    if (!isAwardReminderDay(now)) return;
+    const pending = pendingAwardVotes(context), day = reminderDay(now);
     if (!pending.length) { mark(key, day); return; }
     // Never stack a reminder over a dialog or steal focus from an in-progress edit.
-    if (pageBusy() || seen(key, day)) return;
+    if (pageBusy() || !due() || seen(key, day)) return;
     const copy = awardReminderCopy(pending);
     mark(key, day);
-    const confirmed = await confirmDialog({ ...copy, confirmText: 'Проголосовать', cancelText: 'Напомнить завтра', signal });
+    const confirmed = await confirmDialog({ ...copy, confirmText: 'Проголосовать', cancelText: 'В следующую пятницу', signal });
     if (confirmed && !signal.aborted && (await getSession())?.user?.id === userId) location.assign(copy.href);
   }
   void (async () => {
