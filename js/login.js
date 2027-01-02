@@ -15,6 +15,8 @@ import {
 } from "./profileCompletion.js";
 import { getPasswordChecks, validatePasswordPolicy } from "./passwordPolicy.js";
 import { isNativeApp } from "./platform.js";
+import { registrationConsent } from './privacyConfig.js';
+import { configureRegistrationConsent } from './privacyConsent.js';
 
 const REMEMBER_ME_KEY = "alvisa_remember_me";
 const REMEMBERED_EMAIL_KEY = "alvisa_remembered_email";
@@ -283,6 +285,7 @@ function setMode(nextMode) {
   const isSignUp = mode === "signup";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
+  configureRegistrationConsent(document.getElementById('registrationConsentWrap'), document.getElementById('registrationConsent'), mode);
 
   setTabStyles(isSignIn ? "signin" : isSignUp ? "signup" : null);
 
@@ -423,7 +426,8 @@ async function handleSignUp() {
   }
 
   const hadInvite = Boolean(getInviteToken());
-  const signUpResult = await signUp(email, password);
+  const consent = registrationConsent(document.getElementById('registrationConsent')?.checked === true);
+  const signUpResult = await signUp(email, password, consent);
   const inviteResult = await acceptPendingInvite({ allowNoSession: true });
   if (signUpResult?.session) {
     window.location.href = buildProfileCompletionUrl(getNextUrl(), [

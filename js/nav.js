@@ -1138,6 +1138,7 @@ async function enhanceNavForProfile(header) {
 
   const session = await getSession();
   if (!session) return;
+  void import('./privacyConsent.js').then(({ showPrivacyConsentPrompt }) => showPrivacyConsentPrompt(session)).catch(() => {});
 
   const profile = await getMyProfile();
   header._siteSearch?.setProfile(profile);

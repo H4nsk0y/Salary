@@ -47,8 +47,10 @@ export async function requireSession() {
   return session;
 }
 
-export async function signUp(email, password) {
-  const { data, error } = await supabase.auth.signUp({ email, password });
+export async function signUp(email, password, consent = null) {
+  const request = { email, password };
+  if (consent) request.options = { data: consent };
+  const { data, error } = await supabase.auth.signUp(request);
   if (error) throw error;
   if (data.session) rememberSession(data.session);
   return data;

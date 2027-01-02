@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient.js";
 import { getSession } from "./auth.js";
 import { classifyClientError } from "./clientErrorInsights.js";
+import { redactDiagnosticText, diagnosticActionTarget } from './diagnosticPrivacy.js';
 
 const MAX_REPORTS_PER_SESSION = 3;
 const seen = new Set();
@@ -19,10 +20,7 @@ const IGNORED_PATTERNS = [
 ];
 
 function cleanText(value, maxLength = 700) {
-  return String(value || "")
-    .replace(/https?:\/\/[^\s)]+/gi, "[url]")
-    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[email]")
-    .slice(0, maxLength);
+  return redactDiagnosticText(value, maxLength);
 }
 
 function normalizeError(reason) {
@@ -101,13 +99,7 @@ export function installErrorLogger() {
   const rememberAction = (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    const identity = target.id
-      ? `#${target.id}`
-      : target.getAttribute("name")
-        ? `${target.tagName.toLowerCase()}[name=${target.getAttribute("name")}]`
-        : target.getAttribute("aria-label")
-          ? `${target.tagName.toLowerCase()}[aria-label=${target.getAttribute("aria-label")}]`
-          : target.tagName.toLowerCase();
+    const identity = diagnosticActionTarget(target);
     lastAction = {
       type: event.type,
       target: cleanText(identity, 160),

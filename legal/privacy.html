@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co; form-action 'self'">
+  <title>Персональные данные — ALVISA Salary</title>
+  <link rel="stylesheet" href="../css/privacy.css">
+</head>
+<body>
+  <header><a href="../index.html">ALVISA SALARY</a><a href="../settings.html">Настройки</a></header>
+  <main>
+    <h1>Персональные данные</h1>
+    <p class="lead">ALVISA Salary — независимый проект. Он не является официальной системой предприятия. Расчёты помогают ориентироваться в выплатах, но не заменяют расчётный листок работодателя.</p>
+    <section><h2>Что обрабатывает сайт</h2>
+      <p>Аккаунт и email; заполненные сведения профиля, включая ФИО, должность, отдел, филиал, дату трудоустройства, пол, оклад и параметры расчёта; смены, часы, коды отсутствий и подтверждённые выплаты. При использовании дополнительных разделов — данные бюджета, задачи, сообщения сменщикам, заявки, голоса и их обоснования, фотографию профиля.</p>
+      <p>Сервис также использует технические сведения о сессиях, подписках на уведомления, действиях администрирования, ошибках и скорости загрузки. Сессия входа и часть данных для повторного открытия могут сохраняться в браузере.</p>
+    </section>
+    <section><h2>Где находятся данные и кто их видит</h2>
+      <p>Сайт размещается на GitHub Pages; авторизация, база и файловое хранилище используют Supabase. Доступ к данным зависит от роли и раздела: например, графики доступны коллегам, а руководители, редакторы и владелец проекта имеют административные возможности. Скрытие суммы на экране не означает её удаления из базы.</p>
+      <p>Не добавляйте диагнозы, паспортные данные и лишние сведения о других людях в комментарии, заявки и сообщения. Фотографию профиля не следует считать закрытым файлом. На общем устройстве выходите из аккаунта.</p>
+    </section>
+    <section><h2>Обращения и решения о данных</h2>
+      <p>Можно запросить сведения об обработке, исправление или удаление данных, а также отозвать согласие, если обработка основана на нём. Удаление выполняется с учётом применимых оснований хранения, а не только скрытием профиля.</p>
+      <p id="privacyReadiness">Окончательная политика и отдельное согласие ещё не опубликованы: необходимо подтвердить реквизиты оператора и условия обработки. Этот информационный раздел их не заменяет. Автоматический приём согласий пока не включён.</p>
+      <div id="privacyDocuments" hidden></div>
+      <form id="privacyRequestForm" hidden>
+        <label for="privacyRequestType">Обращение</label>
+        <select id="privacyRequestType"><option value="access">Сведения об обработке</option><option value="correction">Исправление данных</option><option value="withdrawal">Отзыв согласия</option><option value="erasure">Удаление аккаунта и данных</option></select>
+        <label for="privacyRequestText">Подробности</label><textarea id="privacyRequestText" rows="4" maxlength="2000"></textarea>
+        <button type="submit">Отправить обращение</button>
+        <p>Отправка обращения не означает, что данные уже удалены. Не прикладывайте паспорт или диагноз.</p>
+      </form>
+      <p id="privacyRequestStatus" role="status" aria-live="polite"></p>
+      <div id="privacyRequestHistory"></div>
+    </section>
+    <p class="muted">Обновлено: 2 января 2027 года. Здесь не заявляется полное соответствие проекта законодательству.</p>
+  </main>
+  <script type="module" src="../js/privacyPage.js"></script>
+</body>
+</html>

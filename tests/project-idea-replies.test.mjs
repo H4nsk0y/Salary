@@ -72,7 +72,7 @@ test('idea replies are owner-only, author-private, idempotent and preserve propo
 
 test('feedback links are in the common footer; reply text is never interpolated into HTML', async () => {
   const footer = await read('js/footer.js');
-  assert.match(footer,/actions\.append\(idea, mine, support\)/);
+  assert.match(footer,/actions\.append\(idea, mine, support, privacy\)/);
   assert.match(footer,/await import\('\.\/ideaDialog.js'\)/);
   assert.match(await read('js/features/ideaReplies.js'),/node\.textContent = String\(text\)/);
   assert.doesNotMatch(await read('js/features/ideaReplies.js'),/innerHTML/);

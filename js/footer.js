@@ -106,7 +106,7 @@ function createFooter() {
 
   const note = document.createElement("p");
   note.className = "app-footer-note";
-  note.textContent = "Проект находится в стадии разработки. Пожалуйста, уточняйте важную информацию.";
+  note.textContent = "Независимый проект, не официальная система предприятия. Расчёты носят информационный характер.";
 
   const support = document.createElement("a");
   support.className = "app-footer-support";
@@ -131,7 +131,9 @@ function createFooter() {
   });
   const mine = document.createElement('a');
   mine.className = 'app-footer-support'; mine.href = 'my-ideas.html'; mine.textContent = 'Мои заявки';
-  actions.append(idea, mine, support);
+  const privacy = document.createElement('a');
+  privacy.className = 'app-footer-support'; privacy.href = 'legal/privacy.html'; privacy.textContent = 'Персональные данные';
+  actions.append(idea, mine, support, privacy);
   inner.append(note, actions);
   footer.appendChild(inner);
   return footer;
